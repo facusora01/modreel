@@ -607,4 +607,4 @@ function main() {
   const el = (Date.now() - t0) / 1000;
   log(`done ${files.join(', ')} | film ${tl.total.toFixed(1)}s, render ${el.toFixed(0)}s (${(el / tl.total).toFixed(2)} s per film second)`);
 }
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main();

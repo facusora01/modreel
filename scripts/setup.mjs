@@ -85,7 +85,7 @@ function selftest() {
   console.log('selftest ok');
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { o } = parseArgs(process.argv.slice(2), ['project', 'module', 'langs']);
   try {
     if (o.selftest) selftest();

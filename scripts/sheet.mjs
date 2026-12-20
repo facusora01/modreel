@@ -34,7 +34,7 @@ export function sheet(video, o = {}) {
   return files;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { o, rest } = parseArgs(process.argv.slice(2), ['from', 'to', 'fps', 'cols', 'out']);
   if (!rest[0] || !fs.existsSync(rest[0])) { console.error('usage: node sheet.mjs <video> [--from s] [--to s] [--fps n] [--cols n] [--out file.png]'); process.exit(1); }
   try { sheet(rest[0], o).forEach((f) => console.log(f)); } catch (e) { console.error('sheet:', e.message); process.exit(1); }

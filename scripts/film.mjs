@@ -49,6 +49,6 @@ async function main() {
   process.exit(code === 0 && shots.length ? 0 : 1);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((e) => { console.error('film:', e.message); process.exit(1); });
 }

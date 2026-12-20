@@ -1,0 +1,214 @@
+package modreel.studio;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.logging.LogUtils;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+import org.lwjgl.glfw.GLFW;
+import org.slf4j.Logger;
+
+/**
+ * The film studio: creates a fixed world, builds each shot of the mod's Reel, runs it in lockstep film time and
+ * records it. Dev only; run it with the runFilm gradle task.
+ */
+public final class Film implements ClientModInitializer {
+    public static final Logger LOG = LogUtils.getLogger();
+    /** The mod's storyboard. */
+    static Reel reel;
+    /** First air block above the ground at the middle of the set. Script coordinates are relative to this. */
+    public static BlockPos ORIGIN;
+
+    private enum St { BOOT, JOIN, NEXT, LOAD, SETTLE, WARM, TAKE, DONE }
+
+    private St st = St.BOOT;
+    private int wait;
+    private Shot shot;
+    private Stage stage;
+    private final Deque<Shot> queue = new ArrayDeque<>();
+    private Set<Integer> stills;
+
+    public static Vec3 abs(double x, double y, double z) {
+        return new Vec3(ORIGIN.getX() + x, ORIGIN.getY() + y, ORIGIN.getZ() + z);
+    }
+
+    static ServerPlayer localPlayer(MinecraftServer server) {
+        return server.getPlayerList().getPlayers().isEmpty() ? null : server.getPlayerList().getPlayers().get(0);
+    }
+
+    @Override
+    public void onInitializeClient() {
+        reel = FabricLoader.getInstance().getEntrypoints("modreel", Reel.class).stream().findFirst()
+                .orElseThrow(() -> new IllegalStateException("no 'modreel' entrypoint in modreel_studio's fabric.mod.json"));
+        ORIGIN = reel.origin();
+        Clock.fps = Integer.getInteger("film.fps", 60);
+        ClientPlayNetworking.registerGlobalReceiver(Clock.SYNC, (mc, handler, buf, sender) -> Clock.onMarker(buf.readInt()));
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            try {
+                tick(mc);
+            } catch (Exception e) {
+                LOG.error("film failed", e);
+                Clock.stop();
+                mc.stop();
+            }
+        });
+    }
+
+    private void tick(Minecraft mc) throws Exception {
+        switch (st) {
+            case BOOT -> {
+                if (!(mc.screen instanceof TitleScreen) || mc.getOverlay() != null || ++wait < 40) return;
+                LOG.info("GL_RENDERER: {}", GlStateManager._getString(7937));
+                // A decorated 1080p window is clamped by the desktop; without the frame it is a clean 1920x1080.
+                long win = mc.getWindow().getWindow();
+                GLFW.glfwSetWindowAttrib(win, GLFW.GLFW_DECORATED, GLFW.GLFW_FALSE);
+                GLFW.glfwSetWindowPos(win, 0, 0);
+                GLFW.glfwSetWindowSize(win, 1920, 1080);
+                createWorld(mc);
+                st = St.JOIN;
+                wait = 0;
+            }
+            case JOIN -> {
+                MinecraftServer server = mc.getSingleplayerServer();
+                if (mc.level == null || mc.player == null || server == null || mc.player.tickCount < 20) return;
+                mc.options.hideGui = true;
+                mc.options.showSubtitles().set(false);
+                server.submit(() -> {
+                    server.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, server);
+                    server.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, server);
+                    server.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, server);
+                    server.getGameRules().getRule(GameRules.RULE_RANDOMTICKING).set(0, server);
+                    localPlayer(server).setGameMode(GameType.SPECTATOR);
+                }).join();
+                if (Boolean.getBoolean("film.scan")) {
+                    server.submit(() -> Scan.run(server.overworld())).join();
+                    mc.stop();
+                    st = St.DONE;
+                    return;
+                }
+                String only = System.getProperty("film.shots", "");
+                for (Shot s : reel.shots()) {
+                    if (only.isEmpty() || Arrays.asList(only.split(",")).contains(s.name)) queue.add(s);
+                }
+                String sec = System.getProperty("film.stills");
+                if (sec != null) {
+                    stills = Arrays.stream(sec.split(",")).map(x -> (int) Math.round(Double.parseDouble(x) * Clock.fps))
+                            .collect(Collectors.toCollection(HashSet::new));
+                }
+                st = St.NEXT;
+            }
+            case NEXT -> {
+                shot = queue.poll();
+                if (shot == null) {
+                    st = St.DONE;
+                    mc.stop();
+                    return;
+                }
+                LOG.info("shot {}: setup", shot.name);
+                MinecraftServer server = mc.getSingleplayerServer();
+                Shot s = shot;
+                stage = server.submit(() -> new Stage(server.overworld(), s)).join();
+                st = St.LOAD;
+            }
+            case LOAD -> {
+                MinecraftServer server = mc.getSingleplayerServer();
+                if (!server.submit(stage::loaded).join()) return;
+                Shot s = shot;
+                server.submit(() -> {
+                    s.setup.accept(stage);
+                    stage.weather();
+                    stage.sweep();
+                    Vec3 c = s.cam.startPos();
+                    localPlayer(server).teleportTo(c.x, c.y - 1.62, c.z);
+                }).join();
+                Director.shot = shot;
+                Director.takeStart = -1;
+                st = St.SETTLE;
+                wait = 0;
+            }
+            case SETTLE -> {
+                Vec3 c = shot.cam.startPos();
+                boolean there = mc.player.position().distanceToSqr(c.x, c.y - 1.62, c.z) < 4;
+                if (there && mc.levelRenderer.hasRenderedAllChunks()) wait++;
+                else if (wait > 0) wait--;
+                if (wait < 20 && mc.player.tickCount % 400 != 399) return;
+                Clock.start();
+                wait = 0;
+                st = St.WARM;
+            }
+            case WARM -> {
+                follow(mc, 0);
+                if (++wait < shot.warmup || !mc.levelRenderer.hasRenderedAllChunks()) return;
+                Director.takeStart = Clock.frame;
+                LOG.info("shot {}: rolling, frame {} (tick aligned: {})", shot.name, Clock.frame,
+                        Clock.frame % (Clock.fps / 20) == 0);
+                Recorder.begin(shot, stills, Boolean.getBoolean("film.draft"));
+                stage.startTake();
+                st = St.TAKE;
+            }
+            case TAKE -> {
+                follow(mc, Director.time());
+                if (!Recorder.finished()) return;
+                Recorder.end();
+                Clock.stop();
+                Director.takeStart = -1;
+                MinecraftServer server = mc.getSingleplayerServer();
+                Stage done = stage;
+                server.submit(done::cleanup).join();
+                mc.particleEngine.setLevel(mc.level);
+                LOG.info("shot {}: done", shot.name);
+                st = St.NEXT;
+            }
+            case DONE -> {
+            }
+        }
+    }
+
+    /** The real local player is a spectator that rides along under the camera, so chunks and shader brightness follow. */
+    private void follow(Minecraft mc, double t) {
+        Vec3 c = shot.cam.posAt(t);
+        mc.player.setPos(c.x, c.y - mc.player.getEyeHeight(), c.z);
+        mc.player.setOldPosAndRot();
+        mc.player.setDeltaMovement(Vec3.ZERO);
+    }
+
+    private static void createWorld(Minecraft mc) throws IOException {
+        Path dir = mc.gameDirectory.toPath().resolve("saves").resolve("film");
+        if (Files.exists(dir)) {
+            try (Stream<Path> walk = Files.walk(dir)) {
+                for (Path p : walk.sorted(Comparator.reverseOrder()).toList()) Files.delete(p);
+            }
+        }
+        LevelSettings settings = new LevelSettings("film", GameType.CREATIVE, false, Difficulty.NORMAL, true,
+                new GameRules(), WorldDataConfiguration.DEFAULT);
+        mc.createWorldOpenFlows().createFreshLevel("film", settings, new WorldOptions(reel.seed(), false, false),
+                WorldPresets::createNormalWorldDimensions);
+    }
+}

@@ -1,0 +1,37 @@
+# Setup
+
+Needs: Node 18 or newer, ffmpeg on the path, JDK 17, a Fabric module for Minecraft 1.20.1 in the mod's repo, and a graphics card that runs shaders. It opens a real game window while filming.
+
+```
+node <skill>/scripts/setup.mjs --project <repo root> --langs en,es
+node <skill>/scripts/film.mjs --project <repo root> all --draft
+```
+
+`setup` is safe to run again: it refreshes the engine and never touches the storyboard or the edit. It adds:
+
+- `src/film/java/modreel/studio`: the engine. Do not edit it there, edit it in this skill and run setup again.
+- `src/film/java/<mod package>/film/Storyboard.java`: the mod's shots. Yours. The package is the one of the mod's Fabric entry point.
+- `tools/film/edit.json`: the edit. Yours.
+- `tools/film/film.gradle`: the `film` source set and the `runFilm` task. Two lines at the end of the Fabric module's `build.gradle` apply it. No published jar contains any of it: check that once with `unzip -l`.
+- `run-film/` in `.gitignore`: the world, the shaders and the takes.
+
+Both layouts work: a mod with `src/main` at the root, and a multi-loader repo with a `fabric/` module (`--module` picks another name). `build.gradle.kts` is not supported.
+
+`film.mjs` leaves each take in `run-film/film/<shot>.mp4`, its contact sheet in `<shot>.sheet.png`, and the full log in `run-film/film.log`. Read the log when a take is missing.
+
+The first run downloads Sodium, Iris and Complementary Reimagined from Modrinth into `run-film`. They are not redistributed.
+
+## Wire the mod in
+
+1. The default `origin()` is a flat meadow that works with the default seed. To film somewhere else, run the film task with `-Pscan`, pick a spot and put it there.
+2. Fill the three hooks in `Storyboard`: the state a new mob needs, the mod goals a puppet keeps, and when the mod holds a mob still.
+3. If a feature depends on chance, set its config in `run-film/config` and write it in `tools/film/SCRIPT.md`.
+4. Film one draft shot of the main feature before you build the set. If the mod's effect does not show up there, nothing else matters yet.
+
+## The mod has no Fabric 1.20.1 version
+
+Say so and stop. Options to offer: port the engine (see the end of pitfalls.md), or write only the script and the thumbnail texts.
+
+## Git
+
+Work on a branch. Commit the engine, the storyboard, `edit.json` and `SCRIPT.md`. Never commit `run-film`, videos, shaders or Minecraft assets. Follow the repo's own rules for commits and reviews.

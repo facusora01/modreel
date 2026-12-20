@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "modreel_studio",
+  "version": "0.0.0",
+  "name": "modreel studio",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["modreel.studio.Film"],
+    "modreel": ["__REEL__"]
+  },
+  "mixins": ["modreel.mixins.json"],
+  "depends": { "__MOD_ID__": "*", "fabric-api": "*" }
+}

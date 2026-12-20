@@ -1,0 +1,50 @@
+{
+  "name": "babyneeds-trailer",
+  "langs": ["en", "es"],
+  "fadeIn": 0.6,
+  "fadeOut": 0.8,
+  "sfxGain": 1.0,
+  "clips": [
+    {"shot": "open", "in": 0, "out": 5.8},
+    {"shot": "nurse", "in": 1.0, "out": 9.6, "transition": {"type": "fade", "d": 0.4}},
+    {"shot": "graze", "in": 0, "out": 48, "speed": 6},
+    {"shot": "grow", "in": 0, "out": 8.8},
+    {"shot": "check", "in": 0.3, "out": 5.6},
+    {"shot": "charge", "in": 0.4, "out": 6.4},
+    {"shot": "sow", "in": 0.4, "out": 9.8},
+    {"shot": "hen", "in": 0.6, "out": 7.6},
+    {"shot": "species", "in": 0, "out": 10, "speed": 1.2},
+    {"shot": "wallow", "in": 0.2, "out": 8.2, "transition": {"type": "fadeblack", "d": 0.6}},
+    {"shot": "sneak", "in": 0.2, "out": 9.8},
+    {"shot": "floor", "in": 0.7, "out": 8.2},
+    {"shot": "bed", "in": 8.6, "out": 16.6},
+    {"shot": "caught", "in": 14.6, "out": 19.4},
+    {"shot": "stare", "in": 16.9, "out": 20.4},
+    {"shot": "caught", "in": 19.4, "out": 21.6},
+    {"shot": "end", "in": 0, "out": 7.5, "transition": {"type": "fadeblack", "d": 0.8}}
+  ],
+  "captions": [
+    {"clip": "open", "t": 1.0, "d": 4.3, "style": "title", "en": "*BabyNeeds*", "es": "*BabyNeeds*", "sub": {"en": "Farm animals that need you", "es": "Animales de granja que te necesitan"}},
+    {"clip": "nurse", "t": 0.7, "d": 3.6, "style": "lower", "en": "Babies don't grow on a timer", "es": "Las crías no crecen con un reloj"},
+    {"clip": "nurse", "t": 4.6, "d": 3.8, "style": "lower", "en": "They need *milk* from their *own mom*", "es": "Necesitan *leche* de su *propia madre*"},
+    {"clip": "graze", "t": 0.3, "d": 3.4, "style": "lower", "en": "Mom needs *grass* to make milk", "es": "La madre necesita *pasto* para dar leche"},
+    {"clip": "graze", "t": 4.0, "d": 3.8, "style": "lower", "en": "Bare pen, no milk: *move the herd*", "es": "Corral pelado, sin leche: *mové el rebaño*"},
+    {"clip": "grow", "t": 0.3, "d": 5.0, "style": "lower", "en": "Well fed, they grow through 4 stages", "es": "Bien alimentadas, crecen en 4 etapas"},
+    {"clip": "grow", "t": 5.6, "d": 3.0, "style": "lower", "en": "Baby, weanling, juvenile, *adult*", "es": "Cría, destete, juvenil y *adulto*"},
+    {"clip": "check", "t": 0.5, "d": 4.6, "style": "lower", "en": "*Sneak + right-click* to check on them", "es": "*Agachate + clic derecho* para ver cómo están", "sub": {"en": "with an empty hand", "es": "con la mano vacía"}},
+    {"clip": "check", "t": 2.5, "d": 2.7, "style": "lower", "y": 0.17, "en": "Cow - Adult | Nutrition *95* | Milk *100*", "es": "Vaca - Adulto | Nutrición *95* | Leche *100*"},
+    {"clip": "charge", "t": 0.2, "d": 1.6, "style": "lower", "en": "Hit a baby...", "es": "Pegale a una cría..."},
+    {"clip": "charge", "t": 3.5, "d": 2.3, "style": "stamp", "en": "*BAD IDEA*", "es": "*MALA IDEA*", "y": 0.2},
+    {"clip": "sow", "t": 0.6, "d": 4.4, "style": "lower", "en": "Sows *lie down* to nurse the litter", "es": "La chancha *se echa* para amamantar"},
+    {"clip": "hen", "t": 0.4, "d": 4.6, "style": "lower", "en": "Hens go *broody* and hatch chicks", "es": "La gallina *empolla* y nacen pollitos"},
+    {"clip": "species", "t": 0.5, "d": 5.0, "style": "lower", "en": "*17 species*, each with its own needs", "es": "*17 especies*, cada una con lo suyo"},
+    {"clip": "wallow", "t": 1.0, "d": 3.6, "style": "lower", "en": "Pigs love *mud*", "es": "Los chanchos aman el *barro*"},
+    {"clip": "sneak", "t": 7.0, "d": 2.8, "style": "lower", "en": "Maybe close the door...", "es": "Quizás convenga cerrar la puerta..."},
+    {"clip": "end", "t": 1.0, "d": 6.1, "style": "end", "en": "BabyNeeds", "es": "BabyNeeds", "sub": {"en": "Forge, NeoForge and Fabric", "es": "Forge, NeoForge y Fabric"}, "y": 0.2}
+  ],
+  "music": [
+    {"tune": "farm", "from": "start", "to": "species", "gain": 0.4, "fadeIn": 0.5, "fadeOut": 1.2},
+    {"tune": "sneak", "from": "wallow", "to": "stare", "gain": 0.6, "reps": 4, "fadeOut": 0.03},
+    {"tune": "end", "from": "end", "to": "end", "gain": 0.55}
+  ]
+}

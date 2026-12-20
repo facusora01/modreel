@@ -1,0 +1,68 @@
+// modreel film studio build. setup.mjs copies this to tools/film/film.gradle and adds, at the end of the Fabric
+// module's build.gradle (after plugins, dependencies and loom):
+//   ext.modreel = [modId: 'yourmod']
+//   apply from: rootProject.file('tools/film/film.gradle')
+// Run: gradlew runFilm [-Pshots=a,b] [-Pdraft] [-Pscan] [-Pstills=1.5,3] [-Pfps=30]; the run dir is <repo root>/run-film.
+
+def filmRunDir = project.relativePath(rootProject.file('run-film'))
+
+sourceSets {
+    film {
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+    }
+}
+
+loom {
+    mods {
+        maybeCreate(modreel.modId).sourceSet sourceSets.main
+        modreel_studio { sourceSet sourceSets.film }
+    }
+    runs {
+        film {
+            client()
+            source sourceSets.film
+            runDir filmRunDir
+            vmArg '-Xmx4G'
+            programArgs '--width', '1920', '--height', '1080', '--username', 'Director'
+            ['shots', 'stills', 'fps'].each { k ->
+                if (project.hasProperty(k)) vmArg "-Dfilm.${k}=${project.property(k)}"
+            }
+            if (project.hasProperty('draft')) vmArg '-Dfilm.draft=true'
+            if (project.hasProperty('scan')) vmArg '-Dfilm.scan=true'
+        }
+    }
+}
+
+// One-off: Sodium, Iris and the shader pack (downloaded, never committed), iris.properties and options.txt in
+// run-film. Sodium and Iris go in as plain mods because Loom 1.7 refuses jars built with a newer Loom; the loader
+// remaps them in the dev environment.
+tasks.register('filmSetup') {
+    def dir = rootProject.file('run-film')
+    doLast {
+        [['mods/sodium-fabric-0.5.13+mc1.20.1.jar', 'https://cdn.modrinth.com/data/AANobbMI/versions/OihdIimA/sodium-fabric-0.5.13%2Bmc1.20.1.jar'],
+         ['mods/iris-1.7.6+mc1.20.1.jar', 'https://cdn.modrinth.com/data/YL57xq9U/versions/s5eFLITc/iris-1.7.6%2Bmc1.20.1.jar']].each { f, u ->
+            def jar = new File(dir, f)
+            if (!jar.exists()) {
+                jar.parentFile.mkdirs()
+                new URL(u).withInputStream { i -> jar.withOutputStream { it << i } }
+            }
+        }
+        def pack = new File(dir, 'shaderpacks/ComplementaryReimagined_r5.10.1.zip')
+        if (!pack.exists()) {
+            pack.parentFile.mkdirs()
+            new URL('https://cdn.modrinth.com/data/HVnmMxH1/versions/fokAwHpM/ComplementaryReimagined_r5.10.1.zip').withInputStream { i -> pack.withOutputStream { it << i } }
+        }
+        new File(dir, 'config').mkdirs()
+        new File(dir, 'config/iris.properties').text = "enableShaders=true\nshaderPack=${pack.name}\n"
+        new File(dir, 'options.txt').text = [
+            'renderDistance:10', 'enableVsync:false', 'maxFps:260', 'tutorialStep:none', 'onboardAccessibility:false',
+            'pauseOnLostFocus:false', 'guiScale:2', 'graphicsMode:1', 'renderClouds:"true"', 'particles:0',
+            'soundCategory_master:1.0', 'soundCategory_music:0.0', 'soundCategory_record:0.0', 'soundCategory_weather:0.0',
+            'soundCategory_block:0.0', 'soundCategory_hostile:0.0', 'soundCategory_neutral:0.0', 'soundCategory_player:0.0',
+            'soundCategory_ambient:0.0', 'soundCategory_voice:0.0', 'showSubtitles:false', 'narrator:0', 'chatVisibility:2',
+            'screenEffectScale:0.0', 'fovEffectScale:0.0', 'darknessEffectScale:0.0', 'skipMultiplayerWarning:true',
+        ].join('\n') + '\n'
+    }
+}
+tasks.matching { it.name == 'runFilm' }.configureEach { dependsOn 'filmSetup' }

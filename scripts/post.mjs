@@ -1,0 +1,610 @@
+#!/usr/bin/env node
+// Film post-production: takes (mp4 + sounds.json) + edit.json -> trailer mp4 per language.
+// Only node stdlib + ffmpeg. --project is the mod repo (default: the current directory); takes are read from
+// <project>/run-film/film, the cut from <project>/tools/film/edit.json, results go to <project>/run-film/film/out.
+//   node post.mjs [--project dir] [--takes dir] [--out dir] [--edit file] [--lang en] [--preview]
+//        [--audio-only] [--nvenc] [--assets dir] [--jar file] [--notes tune]
+//   node post.mjs --gif <shot> <in> <out> [name]
+//   node post.mjs --selftest
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import zlib from 'node:zlib';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { INST, tune, noteName } from './music.mjs';
+import { readProps } from './lib.mjs';
+
+let ROOT = process.cwd(); // the mod repo; main() sets it from --project
+export const setProject = (p) => { ROOT = path.resolve(p); };
+const W = 1920, H = 1080, FPS = 60, SR = 48000;
+const ACCENT = [255, 215, 94], WHITE = [255, 255, 255];
+
+// ---------- pure logic (covered by --selftest) ----------
+export const clampPitch = (p) => Math.min(2, Math.max(0.5, p));
+export const panGains = (pan) => {
+  const a = (Math.max(-1, Math.min(1, pan || 0)) + 1) * Math.PI / 4;
+  return [Math.min(1.15, Math.SQRT2 * Math.cos(a)), Math.min(1.15, Math.SQRT2 * Math.sin(a))];
+};
+
+// clips -> frame-exact timeline. transition on clip i = how it enters from clip i-1 (overlap)
+export function timeline(edit, fps = FPS) {
+  let start = 0;
+  const clips = edit.clips.map((c, i) => {
+    const speed = c.speed || 1, frames = Math.max(1, Math.round((c.out - c.in) / speed * fps));
+    let tr = c.transition || (c.fade > 0 ? { type: 'fade', d: c.fade } : null);
+    if (i === 0 || !tr || !(tr.d > 0)) tr = null;
+    else tr = { type: tr.type || 'fade', d: Math.round(tr.d * fps) / fps };
+    if (tr) start -= tr.d;
+    const o = { ...c, speed, frames, dur: frames / fps, start: Math.max(0, start), tr };
+    start = o.start + o.dur;
+    return o;
+  });
+  return { clips, total: start };
+}
+// take time -> film time for a clip (undefined when outside its range)
+export const mapTime = (c, t) => (t >= c.in && t < c.out ? c.start + (t - c.in) / c.speed : undefined);
+
+// "farm", "nurse", "nurse+1.5", 12 -> seconds. `to` of a shot name = end of its last clip.
+export function resolveTime(v, tl, isEnd) {
+  if (typeof v === 'number') return v;
+  if (v === 'start') return 0;
+  if (v === 'end') return tl.total;
+  const m = /^(.+?)([+-]\d+(?:\.\d+)?)?$/.exec(v);
+  const cs = tl.clips.filter((c) => c.shot === m[1]);
+  if (!cs.length) throw new Error('unknown shot in time: ' + v);
+  const c = isEnd ? cs[cs.length - 1] : cs[0];
+  return (isEnd ? c.start + c.dur : c.start) + (m[2] ? +m[2] : 0);
+}
+const clipIndex = (tl, ref) => (typeof ref === 'number' ? ref : tl.clips.findIndex((c) => c.shot === ref));
+
+// "Hola *mundo*" -> [{ch, acc}]
+export function parseMarkup(s) {
+  const out = [];
+  let acc = false;
+  for (const ch of s) ch === '*' ? (acc = !acc) : out.push({ ch, acc });
+  return out;
+}
+// greedy word wrap; adv(ch) = advance in px; honours \n
+export function wrap(chars, maxW, adv) {
+  const lines = [[]];
+  let w = 0, word = [], ww = 0;
+  const flush = () => {
+    const cur = lines[lines.length - 1];
+    if (cur.length && w + ww > maxW) { lines.push([]); w = 0; }
+    const l = lines[lines.length - 1];
+    if (l.length === 0) while (word.length && word[0].ch === ' ') word.shift();
+    l.push(...word); w += word.reduce((a, c) => a + adv(c.ch), 0);
+    word = []; ww = 0;
+  };
+  for (const c of chars) {
+    if (c.ch === '\n') { flush(); lines.push([]); w = 0; continue; }
+    word.push(c); ww += adv(c.ch);
+    if (c.ch === ' ') flush();
+  }
+  flush();
+  for (const l of lines) while (l.length && l[l.length - 1].ch === ' ') l.pop();
+  return lines;
+}
+
+// ---------- small utils ----------
+const log = (...a) => console.error('[film]', ...a);
+function run(cmd, args, o = {}) {
+  const r = spawnSync(cmd, args, { maxBuffer: 1 << 30, stdio: o.inherit ? ['ignore', 'inherit', 'inherit'] : 'pipe' });
+  if (r.status !== 0) throw new Error(`${cmd} failed (${r.status}): ${r.stderr ? r.stderr.toString().slice(-1500) : args.join(' ')}`);
+  return r;
+}
+const ff = (args, o) => run('ffmpeg', ['-hide_banner', '-y', '-v', 'error', ...args], o);
+export const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
+const mkdir = (d) => fs.mkdirSync(d, { recursive: true });
+
+// ---------- PNG + zip (zlib only) ----------
+const crcT = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const crc32 = (b) => { let c = ~0; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return ~c >>> 0; };
+
+export function pngWrite(file, w, h, rgba) {
+  const raw = Buffer.alloc((w * 4 + 1) * h);
+  for (let y = 0; y < h; y++) Buffer.from(rgba.buffer, rgba.byteOffset + y * w * 4, w * 4).copy(raw, y * (w * 4 + 1) + 1);
+  const chunk = (t, d) => {
+    const b = Buffer.alloc(12 + d.length);
+    b.writeUInt32BE(d.length, 0); b.write(t, 4, 'latin1'); d.copy(b, 8);
+    b.writeUInt32BE(crc32(b.subarray(4, 8 + d.length)), 8 + d.length);
+    return b;
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 6;
+  fs.writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level: 6 })), chunk('IEND', Buffer.alloc(0))]));
+}
+
+export function pngRead(buf) {
+  let p = 8, w, h, bd, ct, pal, trns;
+  const idat = [];
+  while (p < buf.length) {
+    const n = buf.readUInt32BE(p), t = buf.toString('latin1', p + 4, p + 8), d = buf.subarray(p + 8, p + 8 + n);
+    p += 12 + n;
+    if (t === 'IHDR') { w = d.readUInt32BE(0); h = d.readUInt32BE(4); bd = d[8]; ct = d[9]; if (d[12]) throw new Error('interlaced png'); }
+    else if (t === 'PLTE') pal = d; else if (t === 'tRNS') trns = d; else if (t === 'IDAT') idat.push(d);
+  }
+  const ch = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[ct], bpp = Math.max(1, (ch * bd) >> 3), stride = Math.ceil(w * ch * bd / 8);
+  const raw = zlib.inflateSync(Buffer.concat(idat)), px = Buffer.alloc(stride * h);
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (stride + 1)], src = y * (stride + 1) + 1, o = y * stride;
+    for (let i = 0; i < stride; i++) {
+      const a = i >= bpp ? px[o + i - bpp] : 0, b = y ? px[o - stride + i] : 0, c = y && i >= bpp ? px[o - stride + i - bpp] : 0;
+      let v = raw[src + i];
+      if (f === 1) v += a; else if (f === 2) v += b; else if (f === 3) v += (a + b) >> 1;
+      else if (f === 4) { const pp = a + b - c, pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      px[o + i] = v & 255;
+    }
+  }
+  const out = new Uint8Array(w * h * 4), max = (1 << Math.min(bd, 8)) - 1;
+  const sample = (y, i) => { // i-th sample in row y, raw value
+    if (bd === 8) return px[y * stride + i];
+    if (bd === 16) return px[y * stride + i * 2];
+    const bit = i * bd, v = px[y * stride + (bit >> 3)];
+    return (v >> (8 - bd - (bit & 7))) & max;
+  };
+  const sc = (v) => (bd < 8 ? Math.round(v * 255 / max) : v);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const o = (y * w + x) * 4;
+    let r, g, b, a = 255;
+    if (ct === 0) { const v = sample(y, x); r = g = b = sc(v); if (trns && bd <= 8 && trns.readUInt16BE(0) === v) a = 0; }
+    else if (ct === 2) { r = sample(y, x * 3); g = sample(y, x * 3 + 1); b = sample(y, x * 3 + 2); }
+    else if (ct === 3) { const i = sample(y, x); r = pal[i * 3]; g = pal[i * 3 + 1]; b = pal[i * 3 + 2]; if (trns && i < trns.length) a = trns[i]; }
+    else if (ct === 4) { r = g = b = sample(y, x * 2); a = sample(y, x * 2 + 1); }
+    else { r = sample(y, x * 4); g = sample(y, x * 4 + 1); b = sample(y, x * 4 + 2); a = sample(y, x * 4 + 3); }
+    out[o] = r; out[o + 1] = g; out[o + 2] = b; out[o + 3] = a;
+  }
+  return { w, h, data: out };
+}
+
+function zipRead(file, names) {
+  const b = fs.readFileSync(file);
+  let e = b.length - 22;
+  while (b.readUInt32LE(e) !== 0x06054b50) e--;
+  const n = b.readUInt16LE(e + 10);
+  let p = b.readUInt32LE(e + 16);
+  const out = {};
+  for (let i = 0; i < n; i++) {
+    const nl = b.readUInt16LE(p + 28), el = b.readUInt16LE(p + 30), cl = b.readUInt16LE(p + 32);
+    const name = b.toString('utf8', p + 46, p + 46 + nl);
+    if (names.includes(name)) {
+      const m = b.readUInt16LE(p + 10), cs = b.readUInt32LE(p + 20), lo = b.readUInt32LE(p + 42);
+      const ds = lo + 30 + b.readUInt16LE(lo + 26) + b.readUInt16LE(lo + 28), d = b.subarray(ds, ds + cs);
+      out[name] = m === 0 ? d : zlib.inflateRawSync(d);
+    }
+    p += 46 + nl + el + cl;
+  }
+  return out;
+}
+
+// ---------- Minecraft font (extracted from the local client jar into run-film/font) ----------
+const mcVersion = () => readProps(path.join(ROOT, 'gradle.properties')).minecraft_version || '1.20.1';
+function findJar(arg) {
+  const home = os.homedir(), app = process.env.APPDATA || '', v = mcVersion();
+  const c = [arg, process.env.MC_JAR,
+    path.join(home, `.gradle/caches/forge_gradle/minecraft_repo/versions/${v}/client.jar`),
+    path.join(home, `.gradle/caches/fabric-loom/${v}/minecraft-client.jar`),
+    ...['minecraft-merged-project-root', 'minecraft-clientOnly-project-root'].map((n) => path.join(home, `.gradle/caches/fabric-loom/minecraftMaven/net/minecraft/${n}/${v}/${n}-${v}.jar`)),
+    path.join(app, `.minecraft/versions/${v}/${v}.jar`)].filter(Boolean);
+  const j = c.find((f) => fs.existsSync(f));
+  if (!j) throw new Error('client jar not found, pass --jar or set MC_JAR');
+  return j;
+}
+let FONT;
+export function loadFont(jarArg) {
+  if (FONT) return FONT;
+  const FONT_DIR = path.join(ROOT, 'run-film/font');
+  const pre = 'assets/minecraft/', jf = pre + 'font/include/default.json', cf = path.join(FONT_DIR, jf);
+  if (!fs.existsSync(cf)) {
+    const jar = findJar(jarArg), got = zipRead(jar, [jf]);
+    const prov = JSON.parse(got[jf].toString()).providers.filter((p) => p.type === 'bitmap');
+    const need = prov.map((p) => pre + 'textures/' + p.file.replace('minecraft:', ''));
+    Object.assign(got, zipRead(jar, need));
+    for (const [k, v] of Object.entries(got)) { mkdir(path.dirname(path.join(FONT_DIR, k))); fs.writeFileSync(path.join(FONT_DIR, k), v); }
+  }
+  const glyphs = new Map();
+  for (const p of readJson(cf).providers.filter((p) => p.type === 'bitmap')) {
+    const img = pngRead(fs.readFileSync(path.join(FONT_DIR, pre + 'textures/' + p.file.replace('minecraft:', ''))));
+    const rows = p.chars.length, cols = [...p.chars[0]].length, cw = img.w / cols, chh = img.h / rows;
+    const lum = !img.data.some((_, i) => i % 4 === 3 && img.data[i] !== 255);
+    p.chars.forEach((row, r) => [...row].forEach((ch, c) => {
+      if (ch === '\0' || glyphs.has(ch)) return;
+      const a = new Uint8Array(cw * chh);
+      let right = -1;
+      for (let y = 0; y < chh; y++) for (let x = 0; x < cw; x++) {
+        const o = ((r * chh + y) * img.w + c * cw + x) * 4;
+        if ((lum ? img.data[o] : img.data[o + 3]) > 127) { a[y * cw + x] = 1; right = Math.max(right, x); }
+      }
+      glyphs.set(ch, { a, w: cw, h: chh, asc: p.ascent, adv: right + 2 });
+    }));
+  }
+  glyphs.set(' ', { a: new Uint8Array(0), w: 0, h: 0, asc: 7, adv: 4 });
+  return (FONT = glyphs);
+}
+export const advOf = (f) => (ch) => (f.get(ch) || f.get('?')).adv;
+
+// ---------- caption sprites ----------
+export const newCv = (w, h) => ({ w, h, d: new Uint8Array(w * h * 4) });
+export function blit(dst, src, x0, y0) { // straight-alpha "over"
+  for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) {
+    const s = (y * src.w + x) * 4, a = src.d[s + 3];
+    if (!a) continue;
+    const dx = x + x0, dy = y + y0;
+    if (dx < 0 || dy < 0 || dx >= dst.w || dy >= dst.h) continue;
+    const d = (dy * dst.w + dx) * 4, da = dst.d[d + 3], oa = a + da * (255 - a) / 255;
+    for (let k = 0; k < 3; k++) dst.d[d + k] = (src.d[s + k] * a + dst.d[d + k] * da * (255 - a) / 255) / oa;
+    dst.d[d + 3] = oa;
+  }
+}
+export const upscale = (cv, s) => {
+  const o = newCv(cv.w * s, cv.h * s);
+  for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++)
+    o.d.set(cv.d.subarray(((y / s | 0) * cv.w + (x / s | 0)) * 4, ((y / s | 0) * cv.w + (x / s | 0)) * 4 + 4), (y * o.w + x) * 4);
+  return o;
+};
+const dark = (c, k) => c.map((v) => v * k);
+const OUTLINE = [22, 14, 8];
+
+// text at font resolution (1 px = 1 font pixel): ink, 1px drop shadow, optional 1px outline
+export function textCv(lines, font, o) {
+  const adv = advOf(font), PITCH = 12, B = 10, p = o.outline ? 2 : 1;
+  const lw = lines.map((l) => l.reduce((a, c) => a + adv(c.ch), 0) - (l.length ? 1 : 0));
+  const cv = newCv(Math.max(...lw) + 2 * p, (lines.length - 1) * PITCH + 12 + 2 * p);
+  const ink = new Uint8Array(cv.w * cv.h * 4), mask = new Uint8Array(cv.w * cv.h);
+  lines.forEach((l, i) => {
+    let x = p + ((Math.max(...lw) - lw[i]) >> 1);
+    for (const c of l) {
+      const g = font.get(c.ch) || font.get('?'), col = c.acc ? (o.acc || ACCENT) : (o.fill || WHITE);
+      for (let gy = 0; gy < g.h; gy++) for (let gx = 0; gx < g.w; gx++) if (g.a[gy * g.w + gx]) {
+        const px = x + gx, py = p + i * PITCH + B - g.asc + gy, k = py * cv.w + px;
+        mask[k] = 1; ink.set([...col, 255], k * 4);
+      }
+      x += g.adv;
+    }
+  });
+  const at = (m, x, y) => (x >= 0 && y >= 0 && x < cv.w && y < cv.h ? m[y * cv.w + x] : 0);
+  const put = (x, y, c) => { const k = (y * cv.w + x) * 4; cv.d.set([...c, 255], k); };
+  const both = mask;
+  if (o.outline) for (let y = 0; y < cv.h; y++) for (let x = 0; x < cv.w; x++)
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (at(both, x + dx, y + dy)) { put(x, y, o.outlineCol || OUTLINE); dy = dx = 2; }
+  for (let y = 0; y < cv.h; y++) for (let x = 0; x < cv.w; x++) {
+    if (!o.outline && at(mask, x - 1, y - 1)) put(x, y, dark(ink.subarray(((y - 1) * cv.w + x - 1) * 4, ((y - 1) * cv.w + x - 1) * 4 + 3), .25));
+    if (mask[y * cv.w + x]) cv.d.set(ink.subarray((y * cv.w + x) * 4, (y * cv.w + x) * 4 + 4), (y * cv.w + x) * 4);
+  }
+  return cv;
+}
+function block(text, font, scale, o) {
+  const maxPx = Math.floor(Math.min(1600, W * .9) / scale);
+  return upscale(textCv(wrap(parseMarkup(text), maxPx, advOf(font)), font, o), scale);
+}
+function stack(blocks, gap) {
+  const w = Math.max(...blocks.map((b) => b.w)), cv = newCv(w, blocks.reduce((a, b) => a + b.h, 0) + gap * (blocks.length - 1));
+  let y = 0;
+  for (const b of blocks) { blit(cv, b, (w - b.w) >> 1, y); y += b.h + gap; }
+  return cv;
+}
+// returns {cv} for a caption in one language
+function captionSprite(cap, lang, font) {
+  const text = cap[lang] ?? cap.en, subT = cap.sub && (cap.sub[lang] ?? cap.sub.en);
+  if (!text) return null;
+  const st = cap.style || 'lower';
+  if (st === 'lower') {
+    const parts = [block(text, font, 6, {})];
+    if (subT) parts.push(block(subT, font, 5, { fill: [214, 214, 214] }));
+    const inner = stack(parts, 12), px = 30, py = 18, cv = newCv(inner.w + 2 * px, inner.h + 2 * py);
+    for (let i = 0; i < cv.d.length; i += 4) cv.d.set([8, 6, 14, 170], i);
+    for (const [row, cut] of [[0, 2], [1, 1]]) for (let r = 0; r < 6; r++) for (let c = 0; c < cut * 6; c++)
+      for (const [x, y] of [[c, row * 6 + r], [cv.w - 1 - c, row * 6 + r], [c, cv.h - 1 - row * 6 - r], [cv.w - 1 - c, cv.h - 1 - row * 6 - r]]) cv.d[(y * cv.w + x) * 4 + 3] = 0;
+    blit(cv, inner, px, py);
+    return cv;
+  }
+  const big = st === 'stamp' ? 10 : st === 'end' ? 10 : 12;
+  const parts = [block(text, font, big, { outline: true })];
+  if (subT) parts.push(block(subT, font, 5, { outline: true, fill: st === 'end' ? ACCENT : WHITE }));
+  return stack(parts, 24);
+}
+
+// ---------- audio ----------
+function findAssets(arg) {
+  const h = os.homedir(), c = [arg, process.env.MC_ASSETS, path.join(h, '.gradle/caches/forge_gradle/assets'),
+    path.join(h, '.gradle/caches/fabric-loom/assets'), path.join(process.env.APPDATA || '', '.minecraft/assets')].filter(Boolean);
+  const d = c.find((x) => fs.existsSync(path.join(x, 'indexes')));
+  if (!d) throw new Error('assets dir not found, pass --assets');
+  const idxs = fs.readdirSync(path.join(d, 'indexes')).filter((f) => f.endsWith('.json'));
+  const f = idxs.includes('5.json') ? '5.json' : idxs.sort().pop();
+  return { dir: d, index: readJson(path.join(d, 'indexes', f)).objects };
+}
+const samples = new Map();
+function sample(A, file) { // 'minecraft:mob/pig/say1' -> f32 stereo interleaved @48k, or null
+  if (samples.has(file)) return samples.get(file);
+  const [ns, rel] = file.includes(':') ? file.split(':') : ['minecraft', file];
+  let p;
+  const o = A.index[`${ns}/sounds/${rel}.ogg`];
+  if (o) p = path.join(A.dir, 'objects', o.hash.slice(0, 2), o.hash);
+  else p = ['common/src/main/resources', 'src/main/resources', 'fabric/src/main/resources']
+    .map((r) => path.join(ROOT, r, 'assets', ns, 'sounds', rel + '.ogg')).find((f) => fs.existsSync(f)) || '';
+  let s = null;
+  if (fs.existsSync(p)) {
+    const r = ff(['-i', p, '-ac', '2', '-ar', String(SR), '-f', 'f32le', 'pipe:1']);
+    s = new Float32Array(r.stdout.buffer.slice(r.stdout.byteOffset, r.stdout.byteOffset + (r.stdout.length & ~7)));
+  } else log('missing sound', file);
+  samples.set(file, s);
+  return s;
+}
+// mix one sample into stereo buffer; cut = seconds after which it is released
+function mixIn(dst, src, t, gl, gr, pitch, cut) {
+  const start = Math.round(t * SR), n = src.length / 2;
+  let len = Math.floor((n - 1) / pitch);
+  const cutN = cut ? Math.round(cut * SR) : Infinity, rel = Math.round(.02 * SR);
+  len = Math.min(len, cutN + rel);
+  for (let i = 0; i < len; i++) {
+    const o = start + i;
+    if (o < 0 || o * 2 + 1 >= dst.length) { if (o >= 0) break; continue; }
+    const q = i * pitch, k = q | 0, f = q - k;
+    const e = i > cutN ? 1 - (i - cutN) / rel : 1;
+    dst[o * 2] += (src[k * 2] * (1 - f) + src[k * 2 + 2] * f) * gl * e;
+    dst[o * 2 + 1] += (src[k * 2 + 1] * (1 - f) + src[k * 2 + 3] * f) * gr * e;
+  }
+}
+const PAN = { banjo: -.2, flute: .25, guitar: -.35, harp: .15, hat: .3, snare: -.1, bell: .3, xylo: .25, iron: .1, pling: -.15 };
+
+function renderMusic(A, m, len) { // -> stereo buffer of `len` seconds
+  const buf = new Float32Array(Math.round(len * SR) * 2), t = tune(m.tune, m);
+  const g = m.gain ?? .5;
+  for (let off = 0; off === 0 || (m.loop ?? m.tune !== 'sneak') && off < len; off += t.length) {
+    for (const e of t.events) {
+      const [file, base] = INST[e.inst], s = sample(A, file);
+      if (!s || e.t + off >= len) continue;
+      const pitch = base == null ? 1 : Math.min(4, Math.max(.25, 2 ** ((e.m - base) / 12)));
+      const [gl, gr] = panGains(PAN[e.inst] || 0);
+      mixIn(buf, s, e.t + off, gl * e.v * g, gr * e.v * g, pitch, e.cut);
+    }
+    if (!(m.loop ?? m.tune !== 'sneak')) break;
+  }
+  const fi = Math.round((m.fadeIn ?? .2) * SR), fo = Math.round((m.fadeOut ?? .6) * SR), n = buf.length / 2;
+  for (let i = 0; i < n; i++) {
+    const k = Math.min(1, i / (fi || 1), (n - i) / (fo || 1));
+    buf[i * 2] *= k; buf[i * 2 + 1] *= k;
+  }
+  return buf;
+}
+function wind(len, gain) {
+  const n = Math.round(len * SR), b = new Float32Array(n * 2);
+  let a = 0, c = 0, s = 12345;
+  const r = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296) - .5;
+  for (let i = 0; i < n; i++) {
+    a += (r() - a) * .02; c += (r() - c) * .02;
+    const m = .6 + .4 * Math.sin(i / SR * .19) * Math.sin(i / SR * .07 + 1);
+    b[i * 2] = a * m * gain; b[i * 2 + 1] = c * m * gain;
+  }
+  return b;
+}
+// sidechain-ish duck: music -4 dB while sfx is loud
+function duck(music, sfx) {
+  const blk = 480, nb = Math.ceil(sfx.length / 2 / blk), g = new Float32Array(nb);
+  let cur = 1;
+  for (let b = 0; b < nb; b++) {
+    let e = 0, n = 0;
+    for (let i = b * blk; i < Math.min((b + 1) * blk, sfx.length / 2); i++, n++) e += sfx[i * 2] ** 2 + sfx[i * 2 + 1] ** 2;
+    const target = 10 * Math.log10(e / (2 * n || 1) + 1e-12) > -34 ? 10 ** (-4 / 20) : 1;
+    cur += (target - cur) * (target < cur ? .4 : .05);
+    g[b] = cur;
+  }
+  for (let i = 0; i < music.length / 2; i++) {
+    const x = i / blk - .5, k = Math.max(0, Math.min(nb - 1, Math.floor(x))), f = x - k;
+    const v = g[k] * (1 - f) + g[Math.min(nb - 1, k + 1)] * f;
+    music[i * 2] *= v; music[i * 2 + 1] *= v;
+  }
+}
+function writeWav(file, buf) {
+  const h = Buffer.alloc(44), n = buf.length * 4;
+  h.write('RIFF', 0); h.writeUInt32LE(36 + n, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16);
+  h.writeUInt16LE(3, 20); h.writeUInt16LE(2, 22); h.writeUInt32LE(SR, 24); h.writeUInt32LE(SR * 8, 28);
+  h.writeUInt16LE(8, 32); h.writeUInt16LE(32, 34); h.write('data', 36); h.writeUInt32LE(n, 40);
+  fs.writeFileSync(file, Buffer.concat([h, Buffer.from(buf.buffer, buf.byteOffset, n)]));
+}
+
+function buildAudio(edit, tl, takes, work, A) {
+  const len = tl.total, n = Math.round(len * SR), sfx = new Float32Array(n * 2), mute = edit.mute || [];
+  const strip = (s) => (s || '').replace(/^minecraft:/, '');
+  let count = 0;
+  const place = (file, t, vol, pitch, pan) => {
+    const s = sample(A, file);
+    if (!s) return;
+    const [gl, gr] = panGains(pan);
+    mixIn(sfx, s, t, gl * vol, gr * vol, clampPitch(pitch), 0);
+    count++;
+  };
+  const cache = {};
+  for (const c of tl.clips) {
+    const js = cache[c.shot] ??= readJson(path.join(takes, c.shot + '.sounds.json')).sounds || [];
+    for (const e of js) {
+      const t = mapTime(c, e.t);
+      if (t === undefined || mute.some((m) => strip(e.event).startsWith(strip(m)) || strip(e.file).startsWith(strip(m)))) continue;
+      place(e.file, t, (e.volume ?? 1) * (e.gain ?? 1) * (edit.sfxGain ?? 1), e.pitch ?? 1, e.pan);
+    }
+  }
+  for (const x of edit.extraSounds || []) {
+    const i = clipIndex(tl, x.clip);
+    place(x.file, tl.clips[i].start + x.t, (x.volume ?? 1) * (edit.sfxGain ?? 1), x.pitch ?? 1, x.pan);
+  }
+  const mus = new Float32Array(n * 2);
+  for (const m of edit.music || []) {
+    const from = resolveTime(m.from ?? 0, tl, false), to = Math.min(len, resolveTime(m.to ?? 'end', tl, true));
+    const seg = renderMusic(A, m, to - from), o = Math.round(from * SR) * 2;
+    for (let i = 0; i < seg.length && o + i < mus.length; i++) mus[o + i] += seg[i];
+  }
+  duck(mus, sfx);
+  const out = new Float32Array(n * 2);
+  const amb = edit.ambience === false ? null : wind(len, .05 * (edit.ambienceGain ?? 1));
+  const fi = Math.round((edit.fadeIn || 0) * SR), fo = Math.round((edit.fadeOut || 0) * SR);
+  for (let i = 0; i < n; i++) {
+    const k = Math.min(1, i / (fi || 1), (n - i) / (fo || 1));
+    for (let c = 0; c < 2; c++) out[i * 2 + c] = (sfx[i * 2 + c] + mus[i * 2 + c] + (amb ? amb[i * 2 + c] : 0)) * k;
+  }
+  log(`audio: ${count} sfx, ${(edit.music || []).length} music, ${len.toFixed(1)}s`);
+  const raw = path.join(work, 'mix.wav'), norm = path.join(work, 'norm.wav');
+  writeWav(raw, out);
+  const meas = run('ffmpeg', ['-hide_banner', '-nostats', '-i', raw, '-af', 'loudnorm=I=-15:TP=-1.5:LRA=11:print_format=json', '-f', 'null', '-']).stderr.toString();
+  const j = JSON.parse(/\{[^{}]*"input_i"[^{}]*\}/.exec(meas)[0]);
+  const ln = `loudnorm=I=-15:TP=-1.5:LRA=11:measured_I=${j.input_i}:measured_TP=${j.input_tp}:measured_LRA=${j.input_lra}:measured_thresh=${j.input_thresh}:offset=${j.target_offset}:linear=true`;
+  ff(['-i', raw, '-af', ln + ',alimiter=limit=0.84:level=false', '-ar', String(SR), '-c:a', 'pcm_f32le', norm]);
+  return norm;
+}
+
+// ---------- video ----------
+const sm = (p) => `(${p}*${p}*(3-2*${p}))`; // smoothstep of an expression (p already clamped)
+function capFilter(cap, i, k, S, D, big) { // sprite input k -> overlay settings
+  const fade = cap.style === 'lower' ? .25 : .3;
+  let f = `[${k}:v]format=rgba`, ov;
+  if (cap.style === 'stamp') {
+    const u = `(t/0.32)`, e = `if(lt(t,0.32),1+2.70158*pow(${u}-1,3)+1.70158*pow(${u}-1,2),1)`;
+    f += `,scale=w='max(2,trunc(iw*${e}/2)*2)':h='max(2,trunc(ih*${e}/2)*2)':eval=frame:flags=bicubic`;
+    ov = `x='(W-w)/2':y='H*${cap.y ?? .4}-h/2'`;
+  } else if (cap.style === 'lower') {
+    const a = `clip((t-${S})/0.25,0,1)`, b = `clip((t-${S + D - .25})/0.25,0,1)`;
+    ov = `x='(W-w)/2':y='round(H*${cap.y ?? .95}-h+28*(1-${sm(a)})+14*${sm(b)})'`;
+  } else ov = `x='(W-w)/2':y='H*${cap.y ?? .5}-h/2'`;
+  f += `,fade=t=in:st=0:d=${fade}:alpha=1,fade=t=out:st=${D - fade}:d=${fade}:alpha=1,setpts=PTS+${S}/TB[s${i}]`;
+  return { f, ov };
+}
+
+function renderVideo(edit, tl, audio, o) {
+  const takes = o.takes, args = ['-hide_banner', '-y', '-v', 'error'];
+  const sprites = [], langs = o.langs;
+  const font = loadFont(o.jar);
+  const capsT = (edit.captions || []).map((c) => {
+    const i = clipIndex(tl, c.clip);
+    if (i < 0) throw new Error('caption clip not found: ' + c.clip);
+    return { ...c, S: tl.clips[i].start + c.t, D: c.d ?? 3 };
+  });
+  tl.clips.forEach((c) => args.push('-ss', String(c.in), '-t', String(c.out - c.in + .1), '-i', path.join(takes, c.shot + '.mp4')));
+  let nIn = tl.clips.length;
+  const spr = {};
+  for (const L of langs) capsT.forEach((c, i) => {
+    const cv = captionSprite(c, L, font);
+    if (!cv) return;
+    const f = path.join(o.work, `cap-${L}-${i}.png`);
+    pngWrite(f, cv.w, cv.h, cv.d);
+    args.push('-loop', '1', '-framerate', String(FPS), '-t', String(c.D), '-i', f);
+    spr[`${L}-${i}`] = nIn++;
+  });
+  args.push('-i', audio);
+  const aIdx = nIn;
+  const g = [];
+  tl.clips.forEach((c, i) => g.push(`[${i}:v]setpts=(PTS-STARTPTS)/${c.speed},fps=${FPS},trim=end_frame=${c.frames},setpts=PTS-STARTPTS,scale=${W}:${H}:flags=bicubic,setsar=1,format=yuv420p[v${i}]`));
+  let cur = 'v0';
+  for (let i = 1; i < tl.clips.length; i++) {
+    const c = tl.clips[i], nx = `x${i}`;
+    if (c.tr) g.push(`[${cur}][v${i}]xfade=transition=${{ dip: 'fadeblack' }[c.tr.type] || c.tr.type}:duration=${c.tr.d}:offset=${c.start}[${nx}]`);
+    else g.push(`[${cur}][v${i}]concat=n=2:v=1:a=0,fps=${FPS}[${nx}]`);
+    cur = nx;
+  }
+  const fx = [];
+  if (edit.fadeIn) fx.push(`fade=t=in:st=0:d=${edit.fadeIn}`);
+  if (edit.fadeOut) fx.push(`fade=t=out:st=${tl.total - edit.fadeOut}:d=${edit.fadeOut}`);
+  g.push(`[${cur}]${fx.join(',') || 'null'},split=${langs.length}${langs.map((_, i) => `[b${i}]`).join('')}`);
+  langs.forEach((L, li) => {
+    let c = `b${li}`;
+    capsT.forEach((cap, i) => {
+      if (!(`${L}-${i}` in spr)) return;
+      const { f, ov } = capFilter(cap, `${L}${i}`, spr[`${L}-${i}`], cap.S, cap.D);
+      g.push(f, `[${c}][s${L}${i}]overlay=${ov}:enable='between(t,${cap.S},${cap.S + cap.D})':eof_action=pass[o${L}${i}]`);
+      c = `o${L}${i}`;
+    });
+    g.push(`[${c}]${o.preview ? 'scale=1280:720:flags=bilinear,' : ''}format=yuv420p[out${li}]`);
+  });
+  const gf = path.join(o.work, 'graph.txt');
+  fs.writeFileSync(gf, g.join(';\n'));
+  args.push('-/filter_complex', gf);
+  const enc = o.preview ? ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '30']
+    : o.nvenc ? ['-c:v', 'h264_nvenc', '-preset', 'p7', '-tune', 'hq', '-rc', 'vbr', '-cq', '18', '-b:v', '0']
+      : ['-c:v', 'libx264', '-preset', 'slow', '-crf', '17'];
+  const outs = langs.map((L, li) => {
+    const f = path.join(o.out, `${edit.name || 'trailer'}-${L}${o.preview ? '-preview' : ''}.part.mp4`); // renamed when done
+    args.push('-map', `[out${li}]`, '-map', `${aIdx}:a`, ...enc, '-r', String(FPS), '-pix_fmt', 'yuv420p',
+      '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
+      '-c:a', 'aac', '-b:a', o.preview ? '128k' : '256k', '-ar', String(SR), '-t', String(tl.total), '-movflags', '+faststart', f);
+    return f;
+  });
+  try { run('ffmpeg', args, { inherit: true }); } catch (e) { outs.forEach((f) => fs.rmSync(f, { force: true })); throw e; }
+  return outs.map((f) => { const done = f.replace('.part.mp4', '.mp4'); fs.renameSync(f, done); return done; });
+}
+
+// ---------- gif (CurseForge: < 2 MB) ----------
+function makeGif(takes, out, shot, a, b, name) {
+  const src = path.join(takes, shot + '.mp4');
+  mkdir(out);
+  const f = path.join(out, name || `${shot}.gif`), pal = path.join(out, '.pal.png');
+  for (const [w, fps] of [[640, 20], [560, 15], [480, 15], [400, 12], [320, 10]]) {
+    const v = `fps=${fps},scale=${w}:-1:flags=lanczos`;
+    ff(['-ss', String(a), '-t', String(b - a), '-i', src, '-vf', `${v},palettegen=max_colors=128:stats_mode=diff`, pal]);
+    ff(['-ss', String(a), '-t', String(b - a), '-i', src, '-i', pal, '-lavfi', `${v}[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle`, '-loop', '0', f]);
+    const sz = fs.statSync(f).size;
+    log(`gif ${w}px ${fps}fps ${(sz / 1048576).toFixed(2)} MB`);
+    if (sz < 2 * 1048576 * .97) { fs.rmSync(pal); return f; }
+  }
+  throw new Error('gif still over 2 MB, shorten the range');
+}
+
+// ---------- selftest ----------
+function selftest() {
+  const tl = timeline({ clips: [
+    { shot: 'a', in: 1, out: 3 }, { shot: 'b', in: 0, out: 4, speed: 2, transition: { type: 'fade', d: .5 } },
+    { shot: 'c', in: 2, out: 3 }] });
+  assert.equal(tl.clips[1].start, 1.5);
+  assert.equal(tl.clips[1].dur, 2);
+  assert.equal(tl.clips[2].start, 3.5);
+  assert.equal(tl.total, 4.5);
+  assert.equal(mapTime(tl.clips[1], 2), 2.5);
+  assert.equal(mapTime(tl.clips[1], 4), undefined);
+  assert.equal(resolveTime('b', tl, false), 1.5);
+  assert.equal(resolveTime('b+1', tl, false), 2.5);
+  assert.equal(resolveTime('b', tl, true), 3.5);
+  assert.equal(clampPitch(0.1), .5); assert.equal(clampPitch(3), 2); assert.equal(clampPitch(1.2), 1.2);
+  const adv = () => 6, lines = (t, w) => wrap(parseMarkup(t), w, adv).map((l) => l.map((c) => c.ch).join(''));
+  assert.deepEqual(lines('uno dos tres cuatro', 24), ['uno', 'dos', 'tres', 'cuatro']);
+  assert.deepEqual(lines('uno dos tres', 50), ['uno dos', 'tres']);
+  assert.deepEqual(wrap(parseMarkup('a b\nc'), 100, adv).map((l) => l.length), [3, 1]);
+  assert.equal(parseMarkup('x *yy* z').filter((c) => c.acc).map((c) => c.ch).join(''), 'yy');
+  const [l, r] = panGains(-1); assert.ok(l > 1 && r < 1e-9);
+  const t = tune('sneak', { reps: 1 }).events.filter((e) => e.voice === 'melody').map((e) => noteName(e.m)).join(' ');
+  assert.equal(t, 'B3 C#4 D4 E4 F#4 D4 F#4 F4 C#4 F4 E4 C4 E4 B3 C#4 D4 E4 F#4 D4 F#4 B4 A4 F#4 D4 F#4 A4');
+  console.log('selftest ok');
+}
+
+// ---------- main ----------
+function main() {
+  const argv = process.argv.slice(2), opt = {}, rest = [];
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i].startsWith('--')) {
+      const k = argv[i].slice(2);
+      opt[k] = ['project', 'takes', 'out', 'edit', 'lang', 'assets', 'jar', 'notes'].includes(k) ? argv[++i] : true;
+      if (k === 'gif') { opt.gif = argv.slice(i + 1, i + 4); i += 3; if (argv[i + 1] && !argv[i + 1].startsWith('--')) opt.gifName = argv[++i]; }
+    } else rest.push(argv[i]);
+  }
+  if (opt.selftest) return selftest();
+  if (opt.notes) {
+    for (const e of tune(opt.notes).events.filter((e) => e.voice === 'melody')) console.log(e.t.toFixed(2), noteName(e.m));
+    return;
+  }
+  ROOT = path.resolve(opt.project || process.cwd());
+  const takes = path.resolve(opt.takes || path.join(ROOT, 'run-film/film')), out = path.resolve(opt.out || path.join(takes, 'out'));
+  if (opt.gif) return log('wrote', makeGif(takes, out, opt.gif[0], +opt.gif[1], +opt.gif[2], opt.gifName));
+  const edit = readJson(opt.edit || path.join(ROOT, 'tools/film/edit.json'));
+  const langs = opt.lang ? [opt.lang] : edit.langs || ['en'];
+  const work = path.join(out, '.work');
+  mkdir(work);
+  const tl = timeline(edit);
+  for (const c of tl.clips) if (!fs.existsSync(path.join(takes, c.shot + '.mp4'))) throw new Error('missing take ' + c.shot + '.mp4');
+  const t0 = Date.now();
+  const audio = buildAudio(edit, tl, takes, work, findAssets(opt.assets));
+  if (opt['audio-only']) return log('audio at', audio);
+  const files = renderVideo(edit, tl, audio, { takes, out, work, langs, jar: opt.jar, preview: opt.preview, nvenc: opt.nvenc });
+  const el = (Date.now() - t0) / 1000;
+  log(`done ${files.join(', ')} | film ${tl.total.toFixed(1)}s, render ${el.toFixed(0)}s (${(el / tl.total).toFixed(2)} s per film second)`);
+}
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

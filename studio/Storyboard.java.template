@@ -1,0 +1,53 @@
+package __PKG__.film;
+
+import java.util.List;
+
+import modreel.studio.Actor;
+import modreel.studio.Puppet;
+import modreel.studio.Reel;
+import modreel.studio.Shot;
+import modreel.studio.Stage;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.EntityType;
+
+/**
+ * The shots of the video, in order. Coordinates are in blocks relative to origin(); y 0 is the first air block above
+ * the ground. Yaw: 0 faces south (+z), 90 west (-x), 180 north (-z), 270 east (+x).
+ * Film: node film.mjs --project <repo> all. Cut: tools/film/edit.json.
+ */
+public final class Storyboard implements Reel {
+    private static final long MORNING = 1200;
+
+    /** A flat meadow with forest around it, found with -Pscan. The same for every mod (vanilla world generation). */
+    @Override
+    public BlockPos origin() {
+        return new BlockPos(-776, 82, 248);
+    }
+
+    @Override
+    public List<Shot> shots() {
+        return List.of(meet(), stare());
+    }
+
+    /** A player walks up to a cow. The camera drifts in from the side. */
+    private static Shot meet() {
+        return new Shot("meet", 6, MORNING, s -> {
+            s.flatten(-14, -10, 14, 10);
+            Puppet cow = s.puppet(s.mob(EntityType.COW, 1.5, 0, 0, 90)); // a puppet stays where it is
+            Actor steve = s.actor("Steve", false, -5, 0, 0, 270);
+            s.at(0.5, () -> steve.walkTo(0.2, 0, 0.7));
+            s.at(2.5, () -> cow.lookAt(steve));
+            s.cam().at(0, -2, 1.6, 6, -1, 1, 0, 55).at(6, 0, 1.4, 3.6, 0.8, 0.9, 0, 45);
+        });
+    }
+
+    /** A pig grazes with its back to us, then turns to look straight into the lens. */
+    private static Shot stare() {
+        return new Shot("stare", 5, MORNING, s -> {
+            s.flatten(-14, -10, 14, 10);
+            Puppet pig = s.puppet(s.mob(EntityType.PIG, 0, 0, 0, 0));
+            s.at(1.5, () -> pig.face(180).lookAt(0.5, 1, -5));
+            s.cam().at(0, 0.5, 1, -5, 0, 0.7, 0, 50).at(5, 0.4, 0.9, -3.8, 0, 0.7, 0, 42);
+        });
+    }
+}

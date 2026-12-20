@@ -1,0 +1,17 @@
+{
+  "name": "my-mod-trailer",
+  "langs": ["__LANGS__"],
+  "fadeIn": 0.4,
+  "fadeOut": 0.6,
+  "clips": [
+    {"shot": "meet", "in": 0.2, "out": 5.8},
+    {"shot": "stare", "in": 0, "out": 5, "transition": {"type": "fade", "d": 0.4}}
+  ],
+  "captions": [
+    {"clip": "meet", "t": 0.6, "d": 4, "style": "lower", "en": "Somebody is *very* curious", "es": "Alguien tiene *mucha* curiosidad"},
+    {"clip": "stare", "t": 1.6, "d": 3, "style": "stamp", "en": "*WELL, HELLO*", "es": "*HOLA, EH*", "y": 0.2}
+  ],
+  "music": [
+    {"tune": "farm", "from": "start", "to": "end", "gain": 0.4, "fadeIn": 0.5, "fadeOut": 1.2}
+  ]
+}

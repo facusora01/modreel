@@ -1,0 +1,885 @@
+diff --git a/java/modreel/studio/Actor.java b/java/modreel/studio/Actor.java
+index 9e46d90..f265dfb 100644
+--- a/java/modreel/studio/Actor.java
++++ b/java/modreel/studio/Actor.java
+@@ -18,26 +18,32 @@ import com.mojang.blaze3d.platform.NativeImage;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.renderer.texture.DynamicTexture;
+ import net.minecraft.client.resources.DefaultPlayerSkin;
++import net.minecraft.world.entity.player.PlayerModelType;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
+ import net.minecraft.nbt.CompoundTag;
++import net.minecraft.util.ProblemReporter;
++import net.minecraft.world.level.storage.TagValueInput;
+ import net.minecraft.network.Connection;
+-import net.minecraft.network.PacketSendListener;
++import io.netty.channel.ChannelFutureListener;
+ import net.minecraft.network.chat.Component;
+ import net.minecraft.network.protocol.Packet;
+ import net.minecraft.network.protocol.PacketFlow;
+ import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
+ import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+-import net.minecraft.resources.ResourceLocation;
++import net.minecraft.resources.Identifier;
+ import net.minecraft.server.MinecraftServer;
++import net.minecraft.server.level.ClientInformation;
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.server.network.CommonListenerCookie;
+ import net.minecraft.server.network.ServerGamePacketListenerImpl;
+ import net.minecraft.util.Mth;
+ import net.minecraft.world.InteractionHand;
+ import net.minecraft.world.InteractionResult;
+ import net.minecraft.world.damagesource.DamageSource;
+ import net.minecraft.world.entity.Entity;
++import net.minecraft.world.entity.EntitySpawnReason;
+ import net.minecraft.world.entity.EntityType;
+ import net.minecraft.world.entity.Pose;
+ import net.minecraft.world.entity.decoration.ArmorStand;
+@@ -58,7 +64,7 @@ public final class Actor extends ServerPlayer {
+     /** Actors whose client body and head still have to be turned to the yaw they were spawned with. */
+     public static final Set<UUID> TURN = ConcurrentHashMap.newKeySet();
+     /** Client skin textures of the actors that were given one. */
+-    public static final Map<UUID, ResourceLocation> SKINS = new ConcurrentHashMap<>();
++    public static final Map<UUID, Identifier> SKINS = new ConcurrentHashMap<>();
+     final Way way = new Way(new Way.Reach(0.6, 0.25, 0.25));
+     private double speed = 0.8;
+     private Supplier<Vec3> look;
+@@ -70,7 +76,7 @@ public final class Actor extends ServerPlayer {
+     private Vec3 before;
+ 
+     private Actor(MinecraftServer server, ServerLevel level, GameProfile profile) {
+-        super(server, level, profile);
++        super(server, level, profile, ClientInformation.createDefault());
+         new Mute(server, this);
+     }
+ 
+@@ -80,10 +86,10 @@ public final class Actor extends ServerPlayer {
+         int i = 0;
+         do {
+             id = UUID.nameUUIDFromBytes((name + i++).getBytes());
+-        } while (DefaultPlayerSkin.getSkinModelName(id).equals("slim") != slim);
++        } while ((DefaultPlayerSkin.get(id).model() == PlayerModelType.SLIM) != slim);
+         Actor a = new Actor(level.getServer(), level, new GameProfile(id, name));
+         a.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+-        a.moveTo(at.x, at.y, at.z, yaw, 0);
++        a.snapTo(at.x, at.y, at.z, yaw, 0);
+         a.setYHeadRot(yaw);
+         a.entityData.set(DATA_PLAYER_MODE_CUSTOMISATION, (byte) 0x7f);
+         level.getServer().getPlayerList().broadcastAll(
+@@ -97,7 +103,7 @@ public final class Actor extends ServerPlayer {
+         SKINS.remove(getUUID());
+         TURN.remove(getUUID());
+         level().getServer().getPlayerList().broadcastAll(new ClientboundPlayerInfoRemovePacket(List.of(getUUID())));
+-        serverLevel().removePlayerImmediately(this, RemovalReason.DISCARDED);
++        level().removePlayerImmediately(this, RemovalReason.DISCARDED);
+     }
+ 
+     // ------------------------------------------------------------------ script
+@@ -173,7 +179,7 @@ public final class Actor extends ServerPlayer {
+         BlockPos pos = Film.ORIGIN.offset(x, y, z);
+         lookAt(x + 0.5, y + 0.5, z + 0.5);
+         snapLook();
+-        gameMode.useItemOn(this, serverLevel(), getItemInHand(InteractionHand.MAIN_HAND), InteractionHand.MAIN_HAND,
++        gameMode.useItemOn(this, level(), getItemInHand(InteractionHand.MAIN_HAND), InteractionHand.MAIN_HAND,
+                 new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+         swing();
+         return this;
+@@ -204,9 +210,9 @@ public final class Actor extends ServerPlayer {
+     }
+ 
+     Actor skin(NativeImage image) {
+-        ResourceLocation id = new ResourceLocation("modreel_studio", "skins/" + getUUID());
++        Identifier id = Identifier.fromNamespaceAndPath("modreel_studio", "skins/" + getUUID());
+         Minecraft mc = Minecraft.getInstance();
+-        mc.execute(() -> mc.getTextureManager().register(id, new DynamicTexture(image)));
++        mc.execute(() -> mc.getTextureManager().register(id, new DynamicTexture(id::toString, image)));
+         SKINS.put(getUUID(), id);
+         return this;
+     }
+@@ -235,17 +241,17 @@ public final class Actor extends ServerPlayer {
+     public Actor sit(double height) {
+         stand();
+         before = position();
+-        seat = EntityType.ARMOR_STAND.create(level());
++        seat = EntityType.ARMOR_STAND.create(level(), EntitySpawnReason.COMMAND);
+         CompoundTag tag = new CompoundTag();
+         tag.putBoolean("Marker", true);
+         tag.putBoolean("Invisible", true);
+-        seat.readAdditionalSaveData(tag);
++        seat.load(TagValueInput.create(ProblemReporter.DISCARDING, level().registryAccess(), tag));
+         seat.setNoGravity(true);
+         // a rider hangs 0.35 under a marker, and sits about 0.6 above its own feet
+-        seat.moveTo(getX(), Mth.floor(getY() + 0.01) + height - 0.25, getZ(), getYRot(), 0);
++        seat.snapTo(getX(), Mth.floor(getY() + 0.01) + height - 0.25, getZ(), getYRot(), 0);
+         Stage.current.mine.add(seat.getUUID());
+         level().addFreshEntity(seat);
+-        startRiding(seat, true);
++        startRiding(seat, true, true);
+         return this;
+     }
+ 
+@@ -321,12 +327,12 @@ public final class Actor extends ServerPlayer {
+         doTick();
+         getFoodData().setFoodLevel(food);
+         connection.resetPosition();
+-        serverLevel().getChunkSource().move(this);
++        level().getChunkSource().move(this);
+     }
+ 
+     @Override
+-    public boolean hurt(DamageSource source, float amount) {
+-        boolean hurt = super.hurt(source, amount);
++    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
++        boolean hurt = super.hurtServer(level, source, amount);
+         if (getHealth() < 8) setHealth(20);
+         return hurt;
+     }
+@@ -347,7 +353,7 @@ public final class Actor extends ServerPlayer {
+             return;
+         }
+         float wantPitch = 0;
+-        way.route(this, getDimensions(posture != null ? posture : isShiftKeyDown() ? Pose.CROUCHING : Pose.STANDING).height,
++        way.route(this, getDimensions(posture != null ? posture : isShiftKeyDown() ? Pose.CROUCHING : Pose.STANDING).height(),
+                 maxUpStep(), 1.25);
+         if (!way.isEmpty()) {
+             Vec3 wp = way.head();
+@@ -386,7 +392,8 @@ public final class Actor extends ServerPlayer {
+     /** A connection that goes nowhere, so the server can address this player like any other. */
+     private static final class Mute extends ServerGamePacketListenerImpl {
+         Mute(MinecraftServer server, ServerPlayer player) {
+-            super(server, new Connection(PacketFlow.SERVERBOUND), player);
++            super(server, new net.minecraft.network.Connection(PacketFlow.SERVERBOUND), player,
++                    CommonListenerCookie.createInitial(player.getGameProfile(), false));
+         }
+ 
+         @Override
+@@ -394,7 +401,7 @@ public final class Actor extends ServerPlayer {
+         }
+ 
+         @Override
+-        public void send(Packet<?> packet, PacketSendListener listener) {
++        public void send(Packet<?> packet, ChannelFutureListener listener) {
+         }
+ 
+         @Override
+diff --git a/java/modreel/studio/Check.java b/java/modreel/studio/Check.java
+index 5712c81..eba3f03 100644
+--- a/java/modreel/studio/Check.java
++++ b/java/modreel/studio/Check.java
+@@ -4,7 +4,7 @@ import java.util.List;
+ 
+ import com.mojang.blaze3d.platform.NativeImage;
+ 
+-import net.minecraft.Util;
++import net.minecraft.util.Util;
+ import net.minecraft.client.Camera;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+@@ -20,7 +20,7 @@ import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.entity.EntityType;
+ import net.minecraft.world.entity.LivingEntity;
+ import net.minecraft.world.entity.Mob;
+-import net.minecraft.world.entity.animal.Sheep;
++import net.minecraft.world.entity.animal.sheep.Sheep;
+ import net.minecraft.world.item.DyeColor;
+ import net.minecraft.world.item.ItemStack;
+ import net.minecraft.world.item.Items;
+@@ -100,7 +100,7 @@ public final class Check implements Reel {
+         s.hudOf(a);
+         s.at(0.3, () -> {
+             a.hurt(s.level.damageSources().generic(), 7);
+-            a.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 1200, 0));
++            a.addEffect(new MobEffectInstance(MobEffects.SPEED, 1200, 0));
+             a.giveExperienceLevels(7);
+             a.giveExperiencePoints(12);
+         });
+@@ -159,8 +159,8 @@ public final class Check implements Reel {
+         Minecraft mc = Minecraft.getInstance();
+         Camera cam = mc.gameRenderer.getMainCamera();
+         Pose p = Director.pose();
+-        if (cam.getPosition().distanceToSqr(p.pos()) > 1e-6 || Math.abs(Mth.wrapDegrees(cam.getYRot() - p.yaw())) > 0.01
+-                || Math.abs(cam.getXRot() - p.pitch()) > 0.01) return "the camera is not where the director put it";
++        if (cam.position().distanceToSqr(p.pos()) > 1e-6 || Math.abs(Mth.wrapDegrees(cam.yRot() - p.yaw())) > 0.01
++                || Math.abs(cam.xRot() - p.pitch()) > 0.01) return "the camera is not where the director put it";
+         long was = nanos;
+         nanos = Util.getNanos();
+         if (frame > 0 && Math.abs(nanos - was - 1_000_000_000L / Clock.fps) > 1) {
+@@ -170,7 +170,7 @@ public final class Check implements Reel {
+         if (skinned != null) {
+             Entity e = mc.level.getEntity(skinned.getId());
+             var want = Actor.SKINS.get(skinned.getUUID());
+-            if (want == null || !(e instanceof AbstractClientPlayer c) || !want.equals(c.getSkinTextureLocation())) {
++            if (want == null || !(e instanceof AbstractClientPlayer c) || !want.equals(c.getSkin().body().texturePath())) {
+                 return "the client does not use the actor's skin";
+             }
+         }
+diff --git a/java/modreel/studio/Clock.java b/java/modreel/studio/Clock.java
+index 366b6e5..b1fbd30 100644
+--- a/java/modreel/studio/Clock.java
++++ b/java/modreel/studio/Clock.java
+@@ -5,7 +5,7 @@ import java.util.concurrent.TimeUnit;
+ import java.util.concurrent.locks.LockSupport;
+ 
+ import net.minecraft.client.Minecraft;
+-import net.minecraft.network.protocol.game.ClientboundPingPacket;
++import net.minecraft.network.protocol.common.ClientboundPingPacket;
+ import net.minecraft.server.MinecraftServer;
+ import net.minecraft.server.level.ServerPlayer;
+ 
+@@ -76,6 +76,7 @@ public final class Clock {
+         PERMITS.release();
+         long end = System.nanoTime() + 30_000_000_000L;
+         while (done < issued && rolling) {
++            mc.packetProcessor().processQueuedPackets(); // packets have their own queue since 1.21.9
+             while (mc.pollTask()) {
+                 // run the packets that arrived
+             }
+diff --git a/java/modreel/studio/Film.java b/java/modreel/studio/Film.java
+index b168d1e..2615b07 100644
+--- a/java/modreel/studio/Film.java
++++ b/java/modreel/studio/Film.java
+@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit;
+ import java.util.stream.Collectors;
+ import java.util.stream.Stream;
+ 
+-import com.mojang.blaze3d.platform.GlStateManager;
++import com.mojang.blaze3d.opengl.GlStateManager;
+ import com.mojang.logging.LogUtils;
+ 
+ import net.minecraft.client.Minecraft;
+@@ -23,7 +23,7 @@ import net.minecraft.network.chat.Component;
+ import net.minecraft.server.MinecraftServer;
+ import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.world.Difficulty;
+-import net.minecraft.world.level.GameRules;
++import net.minecraft.world.level.gamerules.GameRules;
+ import net.minecraft.world.level.GameType;
+ import net.minecraft.world.level.LevelSettings;
+ import net.minecraft.world.level.WorldDataConfiguration;
+@@ -107,7 +107,7 @@ public final class Film {
+                 if (++wait < 40) return;
+                 LOG.info("GL_RENDERER: {}", GlStateManager._getString(7937));
+                 // A decorated window is clamped by the desktop; without the frame it is a clean WxH, even taller than it.
+-                long win = mc.getWindow().getWindow();
++                long win = mc.getWindow().handle();
+                 GLFW.glfwSetWindowAttrib(win, GLFW.GLFW_DECORATED, GLFW.GLFW_FALSE);
+                 GLFW.glfwSetWindowPos(win, 0, 0);
+                 GLFW.glfwSetWindowSize(win, W, H);
+@@ -121,10 +121,10 @@ public final class Film {
+                 mc.options.hideGui = true;
+                 mc.options.showSubtitles().set(false);
+                 server.submit(() -> {
+-                    server.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, server);
+-                    server.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, server);
+-                    server.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, server);
+-                    server.getGameRules().getRule(GameRules.RULE_RANDOMTICKING).set(0, server);
++                    server.overworld().getGameRules().set(GameRules.SPAWN_MOBS, false, server);
++                    server.overworld().getGameRules().set(GameRules.ADVANCE_TIME, false, server);
++                    server.overworld().getGameRules().set(GameRules.ADVANCE_WEATHER, false, server);
++                    server.overworld().getGameRules().set(GameRules.RANDOM_TICK_SPEED, 0, server);
+                     localPlayer(server).setGameMode(GameType.SPECTATOR);
+                 }).join();
+                 if (Boolean.getBoolean("film.scan")) {
+@@ -208,7 +208,7 @@ public final class Film {
+             case SETTLE -> {
+                 Vec3 c = shot.cam.startPos();
+                 boolean there = mc.player.position().distanceToSqr(c.x, c.y - 1.62, c.z) < 4;
+-                if (there && mc.levelRenderer.hasRenderedAllChunks()) wait++;
++                if (there && mc.levelRenderer.hasRenderedAllSections()) wait++;
+                 else if (wait > 0) wait--;
+                 if (wait < 20 && mc.player.tickCount % 400 != 399) return;
+                 Clock.start();
+@@ -222,9 +222,9 @@ public final class Film {
+                     failed(mc, "before the take");
+                     return;
+                 }
+-                if (++wait < shot.warmup || !mc.levelRenderer.hasRenderedAllChunks()) return;
++                if (++wait < shot.warmup || !mc.levelRenderer.hasRenderedAllSections()) return;
+                 Director.takeStart = Clock.frame;
+-                mc.getToasts().clear();
++                mc.getToastManager().clear();
+                 LOG.info("shot {}: rolling, frame {} (tick aligned: {})", shot.name, Clock.frame,
+                         Clock.frame % (Clock.fps / 20) == 0);
+                 Recorder.begin(shot, stills, Boolean.getBoolean("film.draft"));
+@@ -274,7 +274,7 @@ public final class Film {
+         server.submit(done::cleanup).join();
+         mc.particleEngine.setLevel(mc.level);
+         mc.getSoundManager().stop();
+-        mc.gui.clear();
++        mc.gui.clearTitles();
+         mc.gui.setOverlayMessage(Component.empty(), false);
+         mc.gui.getChat().clearMessages(false);
+         mc.gui.getBossOverlay().reset();
+@@ -306,8 +306,8 @@ public final class Film {
+             }
+         }
+         LevelSettings settings = new LevelSettings("film", GameType.CREATIVE, false, Difficulty.NORMAL, true,
+-                new GameRules(), WorldDataConfiguration.DEFAULT);
++                new GameRules(WorldDataConfiguration.DEFAULT.enabledFeatures()), WorldDataConfiguration.DEFAULT);
+         mc.createWorldOpenFlows().createFreshLevel("film", settings, new WorldOptions(reel.seed(), false, false),
+-                WorldPresets::createNormalWorldDimensions);
++                WorldPresets::createNormalWorldDimensions, mc.screen);
+     }
+ }
+diff --git a/java/modreel/studio/Loader.java b/java/modreel/studio/Loader.java
+index f24f4fb..fdfdcfb 100644
+--- a/java/modreel/studio/Loader.java
++++ b/java/modreel/studio/Loader.java
+@@ -1,6 +1,5 @@
+ package modreel.studio;
+ 
+-import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+ import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.world.InteractionHand;
+ import net.minecraft.world.InteractionResult;
+@@ -11,9 +10,8 @@ final class Loader {
+     private Loader() {
+     }
+ 
+-    /** A right-click on an entity: Fabric mods hear it from the network handler, so it is called here too. */
++    /** A right-click on an entity: Forge and NeoForge mods hear it from inside interactOn. */
+     static InteractionResult useEntity(ServerPlayer player, Entity e, InteractionHand hand) {
+-        InteractionResult r = UseEntityCallback.EVENT.invoker().interact(player, player.serverLevel(), hand, e, null);
+-        return r == InteractionResult.PASS ? player.interactOn(e, hand) : r;
++        return player.interactOn(e, hand);
+     }
+ }
+diff --git a/java/modreel/studio/Recorder.java b/java/modreel/studio/Recorder.java
+index b8e4ba4..5b6542a 100644
+--- a/java/modreel/studio/Recorder.java
++++ b/java/modreel/studio/Recorder.java
+@@ -19,7 +19,8 @@ import javax.imageio.ImageIO;
+ import com.google.gson.JsonArray;
+ import com.google.gson.JsonObject;
+ import com.mojang.blaze3d.pipeline.RenderTarget;
+-import com.mojang.blaze3d.platform.GlStateManager;
++import com.mojang.blaze3d.opengl.GlStateManager;
++import com.mojang.blaze3d.opengl.GlTexture;
+ 
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.resources.sounds.SoundInstance;
+@@ -50,6 +51,7 @@ public final class Recorder {
+     private static final ByteBuffer EOF = ByteBuffer.allocate(0);
+     private static JsonArray sounds = new JsonArray();
+     private static int count;
++    private static int readFbo;
+ 
+     private Recorder() {
+     }
+@@ -145,9 +147,17 @@ public final class Recorder {
+         RenderTarget t = Minecraft.getInstance().getMainRenderTarget();
+         ByteBuffer b = still ? ByteBuffer.allocateDirect(w * h * 3) : FREE.take();
+         b.clear();
+-        GlStateManager._glBindFramebuffer(36008, t.frameBufferId);
++        // the frame is a GPU texture now: read it through a framebuffer of our own, at once and in order as before
++        // (Screenshot reads through a fence, ticks later). The game may leave a pack buffer or row length behind.
++        if (readFbo == 0) readFbo = GlStateManager.glGenFramebuffers();
++        GlStateManager._glBindFramebuffer(36008, readFbo);
++        GlStateManager._glFramebufferTexture2D(36008, 36064, 3553, ((GlTexture) t.getColorTexture()).glId(), 0);
++        GlStateManager._glBindBuffer(35051, 0);
++        GL11.glPixelStorei(GL11.GL_PACK_ROW_LENGTH, 0);
+         GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
+         GL11.glReadPixels(0, 0, w, h, GL11.GL_RGB, GL11.GL_UNSIGNED_BYTE, b);
++        GlStateManager._glFramebufferTexture2D(36008, 36064, 3553, 0, 0);
++        GlStateManager._glBindFramebuffer(36008, 0);
+         if (!still) {
+             FULL.put(b);
+             return;
+@@ -212,7 +222,7 @@ public final class Recorder {
+         if (gain < 0.01) return;
+         JsonObject o = new JsonObject();
+         o.addProperty("t", Math.round(Director.takeFrame() / (double) Clock.fps * 1000) / 1000.0);
+-        o.addProperty("event", inst.getLocation().toString());
++        o.addProperty("event", inst.getIdentifier().toString());
+         o.addProperty("file", sound.getLocation().toString());
+         o.addProperty("volume", Math.round(volume * 1000) / 1000.0);
+         o.addProperty("pitch", Math.round(pitch * 1000) / 1000.0);
+diff --git a/java/modreel/studio/Scan.java b/java/modreel/studio/Scan.java
+index 6dd25ac..ab2dc32 100644
+--- a/java/modreel/studio/Scan.java
++++ b/java/modreel/studio/Scan.java
+@@ -58,6 +58,6 @@ final class Scan {
+     }
+ 
+     private static String biome(ChunkGenerator g, Climate.Sampler cs, int x, int z) {
+-        return g.getBiomeSource().getNoiseBiome(x >> 2, 17, z >> 2, cs).unwrapKey().map(k -> k.location().getPath()).orElse("?");
++        return g.getBiomeSource().getNoiseBiome(x >> 2, 17, z >> 2, cs).unwrapKey().map(k -> k.identifier().getPath()).orElse("?");
+     }
+ }
+diff --git a/java/modreel/studio/Stage.java b/java/modreel/studio/Stage.java
+index e3b39cb..0ad65d8 100644
+--- a/java/modreel/studio/Stage.java
++++ b/java/modreel/studio/Stage.java
+@@ -11,7 +11,7 @@ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.gui.screens.Screen;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
+-import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
++import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
+ import net.minecraft.server.MinecraftServer;
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.server.level.ServerPlayer;
+@@ -22,7 +22,7 @@ import net.minecraft.util.Mth;
+ import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.entity.EntityType;
+ import net.minecraft.world.entity.LightningBolt;
+-import net.minecraft.world.entity.MobSpawnType;
++import net.minecraft.world.entity.EntitySpawnReason;
+ import net.minecraft.world.entity.Mob;
+ import net.minecraft.world.entity.player.Inventory;
+ import net.minecraft.world.entity.player.Player;
+@@ -141,7 +141,7 @@ public final class Stage {
+     private int naturalTop(int x, int z) {
+         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(x, y, z);
+-        while (y > level.getMinBuildHeight()) {
++        while (y > level.getMinY()) {
+             p.setY(y - 1);
+             BlockState b = level.getBlockState(p);
+             if (!(b.isAir() || b.is(BlockTags.LOGS) || b.is(BlockTags.LEAVES) || b.canBeReplaced())) break;
+@@ -171,8 +171,8 @@ public final class Stage {
+ 
+     /** A lightning bolt to look at: no fire, no damage. */
+     public void lightning(double x, double y, double z) {
+-        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
+-        bolt.moveTo(Film.abs(x, y, z));
++        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level, EntitySpawnReason.COMMAND);
++        bolt.snapTo(Film.abs(x, y, z));
+         bolt.setVisualOnly(true);
+         mine.add(bolt.getUUID());
+         level.addFreshEntity(bolt);
+@@ -198,7 +198,7 @@ public final class Stage {
+         for (int i = 0; i < from.getContainerSize(); i++) {
+             if (!ItemStack.matches(from.getItem(i), to.getItem(i))) to.setItem(i, from.getItem(i).copy());
+         }
+-        if (to.selected != from.selected) select(d, from.selected);
++        if (to.getSelectedSlot() != from.getSelectedSlot()) select(d, from.getSelectedSlot());
+         // never 0: that would put the death screen on the film
+         d.setHealth(Math.max(0.5f, hudActor.getHealth()));
+         d.setAbsorptionAmount(hudActor.getAbsorptionAmount());
+@@ -221,8 +221,8 @@ public final class Stage {
+     }
+ 
+     private static void select(ServerPlayer d, int slot) {
+-        d.getInventory().selected = slot;
+-        d.connection.send(new ClientboundSetCarriedItemPacket(slot));
++        d.getInventory().setSelectedSlot(slot);
++        d.connection.send(new ClientboundSetHeldSlotPacket(slot));
+     }
+ 
+     /** Open a server menu (a chest, a mod's machine) for the director; its screen is filmed. */
+@@ -287,12 +287,12 @@ public final class Stage {
+ 
+     /** Any mob with its own AI (free); {@link Reel#spawned} runs once it has joined. Wrap it with {@link #puppet(Mob)} to script it. */
+     public <T extends Mob> T mob(EntityType<T> type, double x, double y, double z, float yaw) {
+-        T m = type.create(level);
++        T m = type.create(level, EntitySpawnReason.COMMAND);
+         Vec3 p = Film.abs(x, y, z);
+-        m.moveTo(p.x, p.y, p.z, yaw, 0);
++        m.snapTo(p.x, p.y, p.z, yaw, 0);
+         m.setYHeadRot(yaw);
+         m.setYBodyRot(yaw);
+-        m.finalizeSpawn(level, level.getCurrentDifficultyAt(m.blockPosition()), MobSpawnType.COMMAND, null, null);
++        m.finalizeSpawn(level, level.getCurrentDifficultyAt(m.blockPosition()), EntitySpawnReason.COMMAND, null);
+         m.setPersistenceRequired();
+         level.addFreshEntity(m);
+         mine.add(m.getUUID());
+diff --git a/java/modreel/studio/Way.java b/java/modreel/studio/Way.java
+index 5654b2b..dc45c68 100644
+--- a/java/modreel/studio/Way.java
++++ b/java/modreel/studio/Way.java
+@@ -9,9 +9,11 @@ import java.util.Locale;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.registries.BuiltInRegistries;
+ import net.minecraft.world.entity.Entity;
+-import net.minecraft.world.entity.FlyingMob;
++import net.minecraft.world.entity.animal.happyghast.HappyGhast;
++import net.minecraft.world.entity.monster.Ghast;
++import net.minecraft.world.entity.monster.Phantom;
+ import net.minecraft.world.entity.animal.FlyingAnimal;
+-import net.minecraft.world.entity.animal.WaterAnimal;
++import net.minecraft.world.entity.animal.fish.WaterAnimal;
+ import net.minecraft.world.phys.AABB;
+ import net.minecraft.world.phys.Vec3;
+ import net.minecraft.world.phys.shapes.CollisionContext;
+@@ -67,7 +69,7 @@ final class Way {
+     }
+ 
+     private static boolean offGround(Entity e) {
+-        return e.isPassenger() || e.isNoGravity() || e.isInWater() || e.isInLava() || e instanceof FlyingMob
++        return e.isPassenger() || e.isNoGravity() || e.isInWater() || e.isInLava() || e instanceof Ghast || e instanceof HappyGhast || e instanceof Phantom
+                 || e instanceof FlyingAnimal || e instanceof WaterAnimal;
+     }
+ 
+diff --git a/java/modreel/studio/mixin/CameraMixin.java b/java/modreel/studio/mixin/CameraMixin.java
+index 48f6632..59da620 100644
+--- a/java/modreel/studio/mixin/CameraMixin.java
++++ b/java/modreel/studio/mixin/CameraMixin.java
+@@ -4,7 +4,7 @@ import modreel.studio.Director;
+ import modreel.studio.Pose;
+ import net.minecraft.client.Camera;
+ import net.minecraft.world.entity.Entity;
+-import net.minecraft.world.level.BlockGetter;
++import net.minecraft.world.level.Level;
+ import net.minecraft.world.phys.Vec3;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+@@ -21,7 +21,7 @@ abstract class CameraMixin {
+     protected abstract void setRotation(float yaw, float pitch);
+ 
+     @Inject(method = "setup", at = @At("TAIL"))
+-    private void film$pose(BlockGetter level, Entity entity, boolean detached, boolean reverse, float partial, CallbackInfo ci) {
++    private void film$pose(Level level, Entity entity, boolean detached, boolean reverse, float partial, CallbackInfo ci) {
+         Pose p = Director.pose();
+         if (p == null) return;
+         setPosition(p.pos());
+diff --git a/java/modreel/studio/mixin/GameRendererMixin.java b/java/modreel/studio/mixin/GameRendererMixin.java
+index 89f10a0..4b1a934 100644
+--- a/java/modreel/studio/mixin/GameRendererMixin.java
++++ b/java/modreel/studio/mixin/GameRendererMixin.java
+@@ -18,8 +18,8 @@ abstract class GameRendererMixin {
+     }
+ 
+     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
+-    private void film$fov(Camera camera, float partial, boolean useFovSetting, CallbackInfoReturnable<Double> cir) {
++    private void film$fov(Camera camera, float partial, boolean useFovSetting, CallbackInfoReturnable<Float> cir) {
+         Pose p = Director.pose();
+-        if (p != null) cir.setReturnValue((double) p.fov());
++        if (p != null) cir.setReturnValue((float) p.fov());
+     }
+ }
+diff --git a/java/modreel/studio/mixin/GuiMixin.java b/java/modreel/studio/mixin/GuiMixin.java
+index 8ab8d5e..3000355 100644
+--- a/java/modreel/studio/mixin/GuiMixin.java
++++ b/java/modreel/studio/mixin/GuiMixin.java
+@@ -1,6 +1,7 @@
+ package modreel.studio.mixin;
+ 
+ import modreel.studio.Director;
++import net.minecraft.client.DeltaTracker;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.gui.Gui;
+ import net.minecraft.client.gui.GuiGraphics;
+@@ -21,7 +22,7 @@ abstract class GuiMixin {
+      * survival, for the hotbar, hearts and food.
+      */
+     @Inject(method = "render", at = @At("HEAD"))
+-    private void film$survival(GuiGraphics graphics, float partial, CallbackInfo ci) {
++    private void film$survival(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
+         if (!Director.hud()) return;
+         GameModeAccessor mode = (GameModeAccessor) Minecraft.getInstance().gameMode;
+         film$mode = mode.film$mode();
+@@ -29,14 +30,14 @@ abstract class GuiMixin {
+     }
+ 
+     @Inject(method = "render", at = @At("RETURN"))
+-    private void film$spectator(GuiGraphics graphics, float partial, CallbackInfo ci) {
++    private void film$spectator(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
+         if (film$mode == null) return;
+         ((GameModeAccessor) Minecraft.getInstance().gameMode).film$setMode(film$mode);
+         film$mode = null;
+     }
+ 
+     @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
+-    private void film$noCrosshair(GuiGraphics graphics, CallbackInfo ci) {
++    private void film$noCrosshair(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
+         if (Director.hud()) ci.cancel();
+     }
+ }
+diff --git a/java/modreel/studio/mixin/MinecraftMixin.java b/java/modreel/studio/mixin/MinecraftMixin.java
+index dae6df6..942bd35 100644
+--- a/java/modreel/studio/mixin/MinecraftMixin.java
++++ b/java/modreel/studio/mixin/MinecraftMixin.java
+@@ -33,8 +33,8 @@ abstract class MinecraftMixin {
+     }
+ 
+     /** The finished frame, after the shader's final pass and before it goes to the screen. */
+-    @Inject(method = "runTick", at = @At(value = "INVOKE",
+-            target = "Lcom/mojang/blaze3d/pipeline/RenderTarget;unbindWrite()V"))
++    @Inject(method = "runTick", at = @At(value = "INVOKE_STRING",
++            target = "Lnet/minecraft/util/profiling/ProfilerFiller;popPush(Ljava/lang/String;)V", args = "ldc=blit"))
+     private void film$capture(boolean tick, CallbackInfo ci) {
+         Recorder.frame();
+     }
+diff --git a/java/modreel/studio/mixin/MinecraftServerMixin.java b/java/modreel/studio/mixin/MinecraftServerMixin.java
+index ac39602..1724f4f 100644
+--- a/java/modreel/studio/mixin/MinecraftServerMixin.java
++++ b/java/modreel/studio/mixin/MinecraftServerMixin.java
+@@ -4,7 +4,7 @@ import java.util.function.BooleanSupplier;
+ 
+ import modreel.studio.Clock;
+ import modreel.studio.Stage;
+-import net.minecraft.Util;
++import net.minecraft.util.Util;
+ import net.minecraft.server.MinecraftServer;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ @Mixin(MinecraftServer.class)
+ abstract class MinecraftServerMixin {
+     @Shadow
+-    private long nextTickTime;
++    private long nextTickTimeNanos;
+ 
+     /** Lockstep: one tick per permit from the client. */
+     @Inject(method = "tickServer", at = @At("HEAD"))
+@@ -27,6 +27,6 @@ abstract class MinecraftServerMixin {
+     private void film$done(BooleanSupplier hasTimeLeft, CallbackInfo ci) {
+         Clock.serverTail((MinecraftServer) (Object) this);
+         // a rehearsal does not wait for the next 50 ms: the next tick is already due
+-        if (Stage.rehearsing()) nextTickTime = Util.getMillis() - 50;
++        if (Stage.rehearsing()) nextTickTimeNanos = Util.getNanos() - 50_000_000L;
+     }
+ }
+diff --git a/java/modreel/studio/mixin/MouseHandlerMixin.java b/java/modreel/studio/mixin/MouseHandlerMixin.java
+index 687c7dd..8793441 100644
+--- a/java/modreel/studio/mixin/MouseHandlerMixin.java
++++ b/java/modreel/studio/mixin/MouseHandlerMixin.java
+@@ -1,9 +1,7 @@
+ package modreel.studio.mixin;
+ 
+-import com.mojang.blaze3d.platform.Window;
+ import modreel.studio.Clock;
+ import modreel.studio.Director;
+-import net.minecraft.client.Minecraft;
+ import net.minecraft.client.MouseHandler;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+@@ -14,21 +12,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ @Mixin(MouseHandler.class)
+ abstract class MouseHandlerMixin {
+     /** The user's mouse cannot spoil a take. */
+-    @Inject(method = {"onMove", "onPress", "onScroll"}, at = @At("HEAD"), cancellable = true)
++    @Inject(method = {"onMove", "onButton", "onScroll"}, at = @At("HEAD"), cancellable = true)
+     private void film$ignore(CallbackInfo ci) {
+         if (Clock.rolling) ci.cancel();
+     }
+ 
+-    /** Screens see the cursor where the script put it. */
+-    @Inject(method = "xpos", at = @At("HEAD"), cancellable = true)
++    /** Screens see the cursor where the script put it, already in gui-scaled pixels. */
++    @Inject(method = "getScaledXPos(Lcom/mojang/blaze3d/platform/Window;)D", at = @At("HEAD"), cancellable = true)
+     private void film$x(CallbackInfoReturnable<Double> cir) {
+-        Window w = Minecraft.getInstance().getWindow();
+-        if (Clock.rolling) cir.setReturnValue(Director.mouseX * w.getScreenWidth() / w.getGuiScaledWidth());
++        if (Clock.rolling) cir.setReturnValue(Director.mouseX);
+     }
+ 
+-    @Inject(method = "ypos", at = @At("HEAD"), cancellable = true)
++    @Inject(method = "getScaledYPos(Lcom/mojang/blaze3d/platform/Window;)D", at = @At("HEAD"), cancellable = true)
+     private void film$y(CallbackInfoReturnable<Double> cir) {
+-        Window w = Minecraft.getInstance().getWindow();
+-        if (Clock.rolling) cir.setReturnValue(Director.mouseY * w.getScreenHeight() / w.getGuiScaledHeight());
++        if (Clock.rolling) cir.setReturnValue(Director.mouseY);
+     }
+ }
+diff --git a/java/modreel/studio/mixin/NameTagMixin.java b/java/modreel/studio/mixin/NameTagMixin.java
+index 7239a8f..d0c2f40 100644
+--- a/java/modreel/studio/mixin/NameTagMixin.java
++++ b/java/modreel/studio/mixin/NameTagMixin.java
+@@ -13,8 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ 
+ @Mixin(LivingEntityRenderer.class)
+ abstract class NameTagMixin {
+-    @Inject(method = "shouldShowName(Lnet/minecraft/world/entity/LivingEntity;)Z", at = @At("HEAD"), cancellable = true)
+-    private void film$noTags(LivingEntity entity, CallbackInfoReturnable<Boolean> cir) {
++    @Inject(method = "shouldShowName(Lnet/minecraft/world/entity/LivingEntity;D)Z", at = @At("HEAD"), cancellable = true)
++    private void film$noTags(LivingEntity entity, double distance, CallbackInfoReturnable<Boolean> cir) {
+         if (!Clock.rolling) return;
+         if (!Director.names()) cir.setReturnValue(false);
+         else if (entity != Minecraft.getInstance().player && (entity instanceof Player && !entity.isInvisible()
+diff --git a/java/modreel/studio/mixin/PingMixin.java b/java/modreel/studio/mixin/PingMixin.java
+index b2460df..8143602 100644
+--- a/java/modreel/studio/mixin/PingMixin.java
++++ b/java/modreel/studio/mixin/PingMixin.java
+@@ -2,14 +2,14 @@ package modreel.studio.mixin;
+ 
+ import modreel.studio.Clock;
+ import net.minecraft.client.Minecraft;
+-import net.minecraft.client.multiplayer.ClientPacketListener;
+-import net.minecraft.network.protocol.game.ClientboundPingPacket;
++import net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl;
++import net.minecraft.network.protocol.common.ClientboundPingPacket;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ 
+-@Mixin(ClientPacketListener.class)
++@Mixin(ClientCommonPacketListenerImpl.class)
+ abstract class PingMixin {
+     /**
+      * The lockstep marker: handled on the main thread only, so after every packet the server sent before it. No pong.
+diff --git a/java/modreel/studio/mixin/ServerLevelMixin.java b/java/modreel/studio/mixin/ServerLevelMixin.java
+index 5284427..2ea1a66 100644
+--- a/java/modreel/studio/mixin/ServerLevelMixin.java
++++ b/java/modreel/studio/mixin/ServerLevelMixin.java
+@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
+ @Mixin(ServerLevel.class)
+ abstract class ServerLevelMixin {
+     /** No lightning by chance on a set: it burns, and no two takes would be alike. */
+-    @Redirect(method = "tickChunk", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;isThundering()Z"))
++    @Redirect(method = "tickThunder", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;isThundering()Z"))
+     private boolean film$noStrikes(ServerLevel level) {
+         return Stage.current == null && level.isThundering();
+     }
+diff --git a/java/modreel/studio/mixin/ServerPlayerMixin.java b/java/modreel/studio/mixin/ServerPlayerMixin.java
+index 0c90014..354d473 100644
+--- a/java/modreel/studio/mixin/ServerPlayerMixin.java
++++ b/java/modreel/studio/mixin/ServerPlayerMixin.java
+@@ -9,10 +9,10 @@ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Redirect;
+ 
+-@Mixin({Player.class, ServerPlayer.class})
++@Mixin(ServerPlayer.class)
+ abstract class ServerPlayerMixin {
+     /** The director rides under the camera, too far from the chest it has open: keep the menu. */
+-    @Redirect(method = "tick", at = @At(value = "INVOKE",
++    @Redirect(method = {"tick", "doTick"}, at = @At(value = "INVOKE",
+             target = "Lnet/minecraft/world/inventory/AbstractContainerMenu;stillValid(Lnet/minecraft/world/entity/player/Player;)Z"))
+     private boolean film$keepMenu(AbstractContainerMenu menu, Player player) {
+         return Stage.current != null && !(player instanceof Actor) || menu.stillValid(player);
+diff --git a/java/modreel/studio/mixin/SkinMixin.java b/java/modreel/studio/mixin/SkinMixin.java
+index 29830f4..8348368 100644
+--- a/java/modreel/studio/mixin/SkinMixin.java
++++ b/java/modreel/studio/mixin/SkinMixin.java
+@@ -2,7 +2,9 @@ package modreel.studio.mixin;
+ 
+ import modreel.studio.Actor;
+ import net.minecraft.client.player.AbstractClientPlayer;
+-import net.minecraft.resources.ResourceLocation;
++import net.minecraft.core.ClientAsset;
++import net.minecraft.world.entity.player.PlayerSkin;
++import net.minecraft.resources.Identifier;
+ import net.minecraft.world.entity.Entity;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+@@ -11,9 +13,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ 
+ @Mixin(AbstractClientPlayer.class)
+ abstract class SkinMixin {
+-    @Inject(method = "getSkinTextureLocation", at = @At("HEAD"), cancellable = true)
+-    private void film$skin(CallbackInfoReturnable<ResourceLocation> cir) {
+-        ResourceLocation skin = Actor.SKINS.get(((Entity) (Object) this).getUUID());
+-        if (skin != null) cir.setReturnValue(skin);
++    @Inject(method = "getSkin", at = @At("RETURN"), cancellable = true)
++    private void film$skin(CallbackInfoReturnable<PlayerSkin> cir) {
++        Identifier skin = Actor.SKINS.get(((Entity) (Object) this).getUUID());
++        if (skin == null) return;
++        PlayerSkin s = cir.getReturnValue();
++        cir.setReturnValue(new PlayerSkin(new ClientAsset.ResourceTexture(skin, skin),
++                s.cape(), s.elytra(), s.model(), s.secure()));
+     }
+ }
+diff --git a/java/modreel/studio/mixin/SoundEngineMixin.java b/java/modreel/studio/mixin/SoundEngineMixin.java
+index 0aa440f..dcd65b0 100644
+--- a/java/modreel/studio/mixin/SoundEngineMixin.java
++++ b/java/modreel/studio/mixin/SoundEngineMixin.java
+@@ -6,13 +6,13 @@ import net.minecraft.client.sounds.SoundEngine;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ 
+ @Mixin(SoundEngine.class)
+ abstract class SoundEngineMixin {
+     /** By the time play returns the engine has picked the actual sound file. */
+     @Inject(method = "play", at = @At("RETURN"))
+-    private void film$log(SoundInstance instance, CallbackInfo ci) {
++    private void film$log(SoundInstance instance, CallbackInfoReturnable<SoundEngine.PlayResult> cir) {
+         Recorder.sound(instance);
+     }
+ }
+diff --git a/java/modreel/studio/mixin/TimerMixin.java b/java/modreel/studio/mixin/TimerMixin.java
+index f4f874a..52b3982 100644
+--- a/java/modreel/studio/mixin/TimerMixin.java
++++ b/java/modreel/studio/mixin/TimerMixin.java
+@@ -1,26 +1,29 @@
+ package modreel.studio.mixin;
+ 
+ import modreel.studio.Clock;
+-import net.minecraft.client.Timer;
++import net.minecraft.client.DeltaTracker;
+ import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ 
+-@Mixin(Timer.class)
++@Mixin(DeltaTracker.Timer.class)
+ abstract class TimerMixin {
+-    @org.spongepowered.asm.mixin.Shadow
+-    public float partialTick;
+-    @org.spongepowered.asm.mixin.Shadow
+-    public float tickDelta;
++    @Shadow
++    private float deltaTicks;
++    @Shadow
++    private float deltaTickResidual;
++    @Shadow
++    private float realtimeDeltaTicks;
+ 
+     /** While rolling, every frame is exactly 20/fps ticks long, whatever the wall clock says. */
+     @Inject(method = "advanceTime", at = @At("HEAD"), cancellable = true)
+-    private void film$advance(long millis, CallbackInfoReturnable<Integer> cir) {
++    private void film$advance(long millis, boolean runsGame, CallbackInfoReturnable<Integer> cir) {
+         if (!Clock.rolling) return;
+         int ticks = Clock.advance();
+-        partialTick = Clock.partial;
+-        tickDelta = 20f / Clock.fps;
++        deltaTickResidual = Clock.partial;
++        deltaTicks = realtimeDeltaTicks = 20f / Clock.fps;
+         cir.setReturnValue(ticks);
+     }
+ }
+diff --git a/java/modreel/studio/mixin/ToastMixin.java b/java/modreel/studio/mixin/ToastMixin.java
+index fd898bf..afff655 100644
+--- a/java/modreel/studio/mixin/ToastMixin.java
++++ b/java/modreel/studio/mixin/ToastMixin.java
+@@ -4,13 +4,13 @@ import modreel.studio.Clock;
+ import net.minecraft.client.gui.components.toasts.AdvancementToast;
+ import net.minecraft.client.gui.components.toasts.RecipeToast;
+ import net.minecraft.client.gui.components.toasts.Toast;
+-import net.minecraft.client.gui.components.toasts.ToastComponent;
++import net.minecraft.client.gui.components.toasts.ToastManager;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ 
+-@Mixin(ToastComponent.class)
++@Mixin(ToastManager.class)
+ abstract class ToastMixin {
+     /** Items given to the director during a hud shot would pop up recipes and advancements. */
+     @Inject(method = "addToast", at = @At("HEAD"), cancellable = true)
+diff --git a/java/modreel/studio/mixin/UtilMixin.java b/java/modreel/studio/mixin/UtilMixin.java
+index 07782a0..3f6b44c 100644
+--- a/java/modreel/studio/mixin/UtilMixin.java
++++ b/java/modreel/studio/mixin/UtilMixin.java
+@@ -2,7 +2,7 @@ package modreel.studio.mixin;
+ 
+ import modreel.studio.Clock;
+ import com.mojang.blaze3d.systems.RenderSystem;
+-import net.minecraft.Util;
++import net.minecraft.util.Util;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+diff --git a/resources/modreel.mixins.json b/resources/modreel.mixins.json
+index 840d914..af7ba8a 100644
+--- a/resources/modreel.mixins.json
++++ b/resources/modreel.mixins.json
+@@ -2,7 +2,7 @@
+   "required": true,
+   "minVersion": "0.8",
+   "package": "modreel.studio.mixin",
+-  "compatibilityLevel": "JAVA_17",
++  "compatibilityLevel": "JAVA_21",
+   "mixins": [
+     "MinecraftServerMixin",
+     "ServerPlayerMixin",

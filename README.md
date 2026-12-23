@@ -171,7 +171,7 @@ Then, in your mod's repo:
 - Only Fabric and Minecraft 1.20.1 today. More versions, NeoForge and Forge are planned.
 - Claude cannot hear. It checks sound with numbers, and asks you to listen.
 - It does not make voices or images with AI.
-- It is a tool to create content, not a mod to play with. If you film a mod of yours, nothing of modreel goes into the file that players download.
+- What you make can go inside your mod too: a short film, an animation, music or pictures. Minecraft does not play video files by itself, so your mod needs its own code or a library to show them. modreel makes the video, not a live cutscene in the game.
 
 ## What is inside
 

@@ -167,7 +167,7 @@ export function watch(good) {
   return (line) => {
     let m;
     if ((m = /\(Film\) shot (.+): setup/.exec(line))) { shot = m[1]; encoded = failed = false; }
-    else if (/ERROR.*(film failed|ffmpeg pipe|capture|finishing take)/.test(line)) failed = true;
+    else if (/ERROR\] \(Film\)/.test(line)) failed = true;
     else if (/\.mp4 done, .*ffmpeg exit 0\b/.test(line)) encoded = true;
     else if ((m = /\(Film\) shot (.+): done/.exec(line)) && m[1] === shot && encoded && !failed) good(shot);
   };
@@ -234,7 +234,7 @@ public final class Storyboard implements Reel {
     assert.deepEqual(why([{ name: 'cat', hash: 'x' }, { name: null, hash: null }], rec, files), ['cat:changed', 'null:unknown source']);
 
     const got = [], line = watch((s) => got.push(s));
-    for (const [s, exit, error] of [['a', 0], ['b', 1], ['c', 0, 'capture']]) {
+    for (const [s, exit, error] of [['a', 0], ['b', 1], ['c', 0, 'shot script']]) {
       line(`[23:18:43] [Render thread/INFO] (Film) shot ${s}: setup`);
       if (error) line(`[23:18:50] [Render thread/ERROR] (Film) ${error} failed`);
       line(`[23:18:57] [Render thread/INFO] (Film) ${s}.mp4 done, 9 frames, ffmpeg exit ${exit}`);

@@ -3,7 +3,7 @@
 //   ext.modreel = [modId: 'yourmod', reel: 'your.package.film.Storyboard']
 //   apply from: rootProject.file('tools/film/film.gradle')
 // Run: gradlew runFilm [-Pshots=a,b] [-Pdraft] [-Pscan] [-Pstills=1.5,3] [-Pfps=40] [-Pvertical] [-Preel=class]; the run
-// dir is <repo root>/run-film. Works with fabric-loom, net.neoforged.moddev, net.neoforged.moddev.legacyforge and
+// dir is <repo root>/run-film. Works with Loom (its old and new ids), net.neoforged.moddev, net.neoforged.moddev.legacyforge and
 // net.minecraftforge.gradle 6. The engine's version is tools/film/port.json.
 import java.security.MessageDigest
 
@@ -11,8 +11,9 @@ def filmDir = rootProject.file('run-film')
 // relative: that is what loom takes, and its run blocks do not see rootProject
 def filmRunDir = project.relativePath(filmDir)
 def port = new groovy.json.JsonSlurper().parse(rootProject.file('tools/film/port.json'))
-def kind = ['fabric-loom', 'net.neoforged.moddev.legacyforge', 'net.neoforged.moddev', 'net.minecraftforge.gradle']
-        .find { plugins.hasPlugin(it) }
+def kind = ['fabric-loom', 'net.fabricmc.fabric-loom', 'net.fabricmc.fabric-loom-remap', 'net.neoforged.moddev.legacyforge',
+        'net.neoforged.moddev', 'net.minecraftforge.gradle'].find { plugins.hasPlugin(it) }
+if (kind?.contains('fabric-loom')) kind = 'fabric-loom' // the newer ids of Loom take the same blocks
 if (!kind) {
     throw new GradleException('modreel: unknown build plugin; supported: fabric-loom, net.neoforged.moddev, '
             + 'net.neoforged.moddev.legacyforge, net.minecraftforge.gradle')

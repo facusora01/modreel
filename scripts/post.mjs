@@ -7,6 +7,12 @@
 // Music: "music": [{ "score": name | "file": audio, from, to, gain, fadeIn, fadeOut, loop, start (file only) }].
 // Scores live in "scores" (object, or path of a JSON file; format in music.mjs). Without music the normalised
 // game sounds are also saved as <name>-audio.wav. Paths are relative to the edit file.
+// Voices: a caption may have "voice": audio file, or { "en": file, "es": file } (missing language: en, else none),
+// plus "voiceGain" (1) and "voicePan" (0). It starts with the caption; without "d" the caption lasts the voice
+// + 0.3 s; without text nothing is drawn. Music and game sounds duck under it. Per-language voices give one mix
+// per language (and <name>-<lang>-audio.wav).
+// "look" (edit, or clip, which wins; "none" = off): epic, sad, horror, warm. "bars": true = 2.39:1 black bars
+// (horizontal only).
 //   node post.mjs [--project dir] [--takes dir] [--out dir] [--edit file] [--lang en] [--preview]
 //        [--audio-only] [--nvenc] [--assets dir] [--jar file]
 //   node post.mjs --score <name> [--project dir] [--edit file] [--out dir]   (listen to one score, no takes needed)
@@ -39,6 +45,59 @@ export function frameSize(format) {
   if (format === undefined || format === 'horizontal') return { W: 1920, H: 1080 };
   if (format === 'vertical') return { W: 1080, H: 1920 };
   throw new Error(`bad format "${format}", use "horizontal" or "vertical"`);
+}
+
+const LOOKS = {
+  epic: 'eq=contrast=1.07:saturation=1.06,colorbalance=rs=-.03:bs=.04:rh=.05:bh=-.04',
+  sad: 'eq=saturation=.72:contrast=.97,colorbalance=rm=-.03:bm=.04',
+  horror: 'eq=saturation=.65:contrast=1.05:brightness=-.04,colorbalance=rs=-.02:bs=.03,vignette=PI/7',
+  warm: 'eq=saturation=1.04,colorbalance=rm=.05:bm=-.05',
+};
+// colour filter of a clip, '' = untouched
+export function lookFilter(clip, edit) {
+  const name = clip.look ?? edit.look;
+  if (name === undefined || name === 'none') return '';
+  if (!Object.hasOwn(LOOKS, name)) throw new Error(`unknown look "${name}", valid: ${Object.keys(LOOKS).join(', ')}, none`);
+  return LOOKS[name];
+}
+// height of each black bar that leaves a 2.39:1 picture, 0 = no bars
+export function barHeight(edit) {
+  if (!edit.bars) return 0;
+  const f = frameSize(edit.format);
+  if (f.H > f.W) throw new Error('"bars" cannot be used with "format": "vertical"');
+  return Math.round((f.H - f.W / 2.39) / 4) * 2;
+}
+
+// voice file of a caption in one language, undefined = none
+export function voiceFile(voice, lang) {
+  if (voice === undefined || typeof voice === 'string') return voice;
+  if (!voice || typeof voice !== 'object' || Array.isArray(voice)) throw new Error('"voice" must be a file path or { "lang": path }: ' + JSON.stringify(voice));
+  return voice[lang] ?? voice.en;
+}
+export const capDur = (cap, voiceLen) => cap.d ?? (voiceLen ? voiceLen + .3 : 3);
+// gain that brings the RMS of the non-silent 10 ms blocks to -18 dBFS, peak capped at .9
+export function voiceLevel(pcm, name = 'voice') {
+  let sum = 0, n = 0, peak = 0;
+  for (let i = 0; i < pcm.length; i += 960) {
+    const end = Math.min(i + 960, pcm.length);
+    let e = 0;
+    for (let j = i; j < end; j++) { e += pcm[j] ** 2; peak = Math.max(peak, Math.abs(pcm[j])); }
+    if (e / (end - i) > 10 ** (-45 / 10)) { sum += e; n += end - i; }
+  }
+  if (!n) throw new Error('no audio (empty or silent): ' + name);
+  return Math.min(10 ** (-18 / 20) / Math.sqrt(sum / n), .9 / peak);
+}
+// [{ name, S, len }] -> warnings: voices that overlap or run past the film
+export function voiceWarnings(list, total) {
+  const out = [];
+  let prev;
+  for (const v of [...list].sort((a, b) => a.S - b.S)) {
+    const end = v.S + v.len;
+    if (prev && v.S < prev.end) out.push(`voices overlap: ${prev.name} and ${v.name}, ${(Math.min(end, prev.end) - v.S).toFixed(2)}s`);
+    if (end > total) out.push(`voice of ${v.name} runs ${(end - total).toFixed(2)}s past the end of the film`);
+    if (!prev || end > prev.end) prev = { name: v.name, end };
+  }
+  return out;
 }
 
 // clips -> frame-exact timeline. transition on clip i = how it enters from clip i-1 (overlap)
@@ -431,15 +490,15 @@ function wind(len, gain) {
   }
   return b;
 }
-// sidechain-ish duck: music -4 dB while sfx is loud
-function duck(music, sfx) {
+// sidechain-ish duck: `music` drops `db` while `sfx` is louder than `floor` dBFS
+export function duck(music, sfx, { db = -4, floor = -34, attack = .4, release = .05 } = {}) {
   const blk = 480, nb = Math.ceil(sfx.length / 2 / blk), g = new Float32Array(nb);
   let cur = 1;
   for (let b = 0; b < nb; b++) {
     let e = 0, n = 0;
     for (let i = b * blk; i < Math.min((b + 1) * blk, sfx.length / 2); i++, n++) e += sfx[i * 2] ** 2 + sfx[i * 2 + 1] ** 2;
-    const target = 10 * Math.log10(e / (2 * n || 1) + 1e-12) > -34 ? 10 ** (-4 / 20) : 1;
-    cur += (target - cur) * (target < cur ? .4 : .05);
+    const target = 10 * Math.log10(e / (2 * n || 1) + 1e-12) > floor ? 10 ** (db / 20) : 1;
+    cur += (target - cur) * (target < cur ? attack : release);
     g[b] = cur;
   }
   for (let i = 0; i < music.length / 2; i++) {
@@ -465,7 +524,28 @@ function normalise(raw, norm) {
   return norm;
 }
 
-function buildAudio(edit, tl, takes, work, A, music) {
+// decodes and levels every voice -> { lang: [{ pcm, len, gain } | null, per caption] }
+function loadVoices(caps, dir, langs) {
+  const cache = new Map();
+  const load = (rel) => {
+    const f = path.resolve(dir, rel);
+    if (!cache.has(f)) {
+      if (!fs.existsSync(f)) throw new Error('voice file not found: ' + f);
+      const pcm = decode(f);
+      cache.set(f, { pcm, len: pcm.length / 2 / SR, gain: voiceLevel(pcm, f) });
+    }
+    return cache.get(f);
+  };
+  return Object.fromEntries(langs.map((L) => [L, caps.map((c) => {
+    const rel = voiceFile(c.voice, L);
+    if (rel !== undefined) return load(rel);
+    if (c.voice !== undefined) log(`no "${L}" voice${L === 'en' ? '' : ' nor "en"'} for the caption at ${c.name} ${c.t}s`);
+    return null;
+  })]));
+}
+
+// -> { lang: normalised wav }, one mix shared by all languages unless `perLang`
+function buildAudio(edit, tl, takes, work, A, music, { langs, perLang, caps, voices }) {
   const len = tl.total, n = Math.round(len * SR), sfx = new Float32Array(n * 2), mute = edit.mute || [];
   const strip = (s) => (s || '').replace(/^minecraft:/, '');
   let count = 0;
@@ -496,17 +576,35 @@ function buildAudio(edit, tl, takes, work, A, music) {
     for (let i = 0; i < seg.length && o + i < mus.length; i++) mus[o + i] += seg[i];
   }
   duck(mus, sfx);
-  const out = new Float32Array(n * 2);
   const amb = edit.ambience === false ? null : wind(len, .05 * (edit.ambienceGain ?? 1));
   const fi = Math.round((edit.fadeIn || 0) * SR), fo = Math.round((edit.fadeOut || 0) * SR);
-  for (let i = 0; i < n; i++) {
-    const k = Math.min(1, i / (fi || 1), (n - i) / (fo || 1));
-    for (let c = 0; c < 2; c++) out[i * 2 + c] = (sfx[i * 2 + c] + mus[i * 2 + c] + (amb ? amb[i * 2 + c] : 0)) * k;
-  }
   log(`audio: ${count} sfx, ${music.length} music, ${len.toFixed(1)}s`);
-  const raw = path.join(work, 'mix.wav'), norm = path.join(work, 'norm.wav');
-  writeWav(raw, out);
-  return normalise(raw, norm);
+  const mix = (L, suffix) => {
+    const said = caps.map((c, i) => ({ ...c, v: voices[L][i] })).filter((c) => c.v);
+    let m = mus, fx = sfx, vox = null;
+    if (said.length) {
+      for (const w of voiceWarnings(said.map((c) => ({ name: c.name, S: c.S, len: c.v.len })), len)) log(perLang ? `[${L}] ${w}` : w);
+      vox = new Float32Array(n * 2);
+      for (const c of said) {
+        const [gl, gr] = panGains(c.voicePan), g = c.v.gain * (c.voiceGain ?? 1);
+        mixIn(vox, c.v.pcm, c.S, gl * g, gr * g, 1, 0);
+      }
+      m = mus.slice(); fx = sfx.slice();
+      const under = { floor: -45, attack: .25, release: .02 };
+      duck(m, vox, { ...under, db: -12 });
+      duck(fx, vox, { ...under, db: -5 });
+    }
+    const out = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      const k = Math.min(1, i / (fi || 1), (n - i) / (fo || 1));
+      for (let c = 0; c < 2; c++) out[i * 2 + c] = (fx[i * 2 + c] + m[i * 2 + c] + (amb ? amb[i * 2 + c] : 0) + (vox ? vox[i * 2 + c] : 0)) * k;
+    }
+    const raw = path.join(work, `mix${suffix}.wav`), norm = path.join(work, `norm${suffix}.wav`);
+    writeWav(raw, out);
+    return normalise(raw, norm);
+  };
+  const shared = perLang ? null : mix(langs[0], '');
+  return Object.fromEntries(langs.map((L) => [L, shared ?? mix(L, `-${L}`)]));
 }
 
 // ---------- video ----------
@@ -530,26 +628,25 @@ function renderVideo(edit, tl, audio, o) {
   const takes = o.takes, args = ['-hide_banner', '-y', '-v', 'error'];
   const sprites = [], langs = o.langs;
   const font = loadFont(o.jar);
-  const capsT = (edit.captions || []).map((c) => {
-    const i = clipIndex(tl, c.clip);
-    if (i < 0) throw new Error('caption clip not found: ' + c.clip);
-    return { ...c, S: tl.clips[i].start + c.t, D: c.d ?? 3 };
-  });
   tl.clips.forEach((c) => args.push('-ss', String(c.in), '-t', String(c.out - c.in + .1), '-i', path.join(takes, c.shot + '.mp4')));
   let nIn = tl.clips.length;
   const spr = {};
-  for (const L of langs) capsT.forEach((c, i) => {
+  const dur = (L, i) => capDur(o.caps[i], o.voices[L][i]?.len);
+  for (const L of langs) o.caps.forEach((c, i) => {
     const cv = captionSprite(c, L, font);
     if (!cv) return;
     const f = path.join(o.work, `cap-${L}-${i}.png`);
     pngWrite(f, cv.w, cv.h, cv.d);
-    args.push('-loop', '1', '-framerate', String(FPS), '-t', String(c.D), '-i', f);
+    args.push('-loop', '1', '-framerate', String(FPS), '-t', String(dur(L, i)), '-i', f);
     spr[`${L}-${i}`] = nIn++;
   });
-  args.push('-i', audio);
-  const aIdx = nIn;
+  const wavs = [...new Set(langs.map((L) => audio[L]))];
+  wavs.forEach((w) => args.push('-i', w));
   const g = [];
-  tl.clips.forEach((c, i) => g.push(`[${i}:v]setpts=(PTS-STARTPTS)/${c.speed},fps=${FPS},trim=end_frame=${c.frames},setpts=PTS-STARTPTS,scale=${W}:${H}:flags=bicubic,setsar=1,format=yuv420p[v${i}]`));
+  tl.clips.forEach((c, i) => {
+    const look = lookFilter(c, edit);
+    g.push(`[${i}:v]setpts=(PTS-STARTPTS)/${c.speed},fps=${FPS},trim=end_frame=${c.frames},setpts=PTS-STARTPTS,scale=${W}:${H}:flags=bicubic,setsar=1,${look && look + ','}format=yuv420p[v${i}]`);
+  });
   let cur = 'v0';
   for (let i = 1; i < tl.clips.length; i++) {
     const c = tl.clips[i], nx = `x${i}`;
@@ -557,16 +654,17 @@ function renderVideo(edit, tl, audio, o) {
     else g.push(`[${cur}][v${i}]concat=n=2:v=1:a=0,fps=${FPS}[${nx}]`);
     cur = nx;
   }
-  const fx = [];
+  const fx = [], bar = barHeight(edit);
+  if (bar) fx.push(`drawbox=x=0:y=0:w=iw:h=${bar}:color=black:t=fill`, `drawbox=x=0:y=ih-${bar}:w=iw:h=${bar}:color=black:t=fill`);
   if (edit.fadeIn) fx.push(`fade=t=in:st=0:d=${edit.fadeIn}`);
   if (edit.fadeOut) fx.push(`fade=t=out:st=${tl.total - edit.fadeOut}:d=${edit.fadeOut}`);
   g.push(`[${cur}]${fx.join(',') || 'null'},split=${langs.length}${langs.map((_, i) => `[b${i}]`).join('')}`);
   langs.forEach((L, li) => {
     let c = `b${li}`;
-    capsT.forEach((cap, i) => {
+    o.caps.forEach((cap, i) => {
       if (!(`${L}-${i}` in spr)) return;
-      const { f, ov } = capFilter(cap, `${L}${i}`, spr[`${L}-${i}`], cap.S, cap.D);
-      g.push(f, `[${c}][s${L}${i}]overlay=${ov}:enable='between(t,${cap.S},${cap.S + cap.D})':eof_action=pass[o${L}${i}]`);
+      const D = dur(L, i), { f, ov } = capFilter(cap, `${L}${i}`, spr[`${L}-${i}`], cap.S, D);
+      g.push(f, `[${c}][s${L}${i}]overlay=${ov}:enable='between(t,${cap.S},${cap.S + D})':eof_action=pass[o${L}${i}]`);
       c = `o${L}${i}`;
     });
     g.push(`[${c}]${o.preview ? `scale=${H > W ? '720:1280' : '1280:720'}:flags=bilinear,` : ''}format=yuv420p[out${li}]`);
@@ -579,7 +677,7 @@ function renderVideo(edit, tl, audio, o) {
       : ['-c:v', 'libx264', '-preset', 'slow', '-crf', '17'];
   const outs = langs.map((L, li) => {
     const f = path.join(o.out, `${edit.name || 'trailer'}-${L}${o.preview ? '-preview' : ''}.part.mp4`); // renamed when done
-    args.push('-map', `[out${li}]`, '-map', `${aIdx}:a`, ...enc, '-r', String(FPS), '-pix_fmt', 'yuv420p',
+    args.push('-map', `[out${li}]`, '-map', `${nIn + wavs.indexOf(audio[L])}:a`, ...enc, '-r', String(FPS), '-pix_fmt', 'yuv420p',
       '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
       '-c:a', 'aac', '-b:a', o.preview ? '128k' : '256k', '-ar', String(SR), '-t', String(tl.total), '-movflags', '+faststart', f);
     return f;
@@ -666,6 +764,35 @@ function selftest() {
   assert.deepEqual(frameSize(), { W: 1920, H: 1080 });
   assert.deepEqual(frameSize('vertical'), { W: 1080, H: 1920 });
   assert.throws(() => frameSize('square'), /square.*horizontal.*vertical/);
+  assert.equal(lookFilter({}, {}), '');
+  assert.equal(lookFilter({ look: 'none' }, { look: 'sad' }), '');
+  assert.match(lookFilter({ look: 'warm' }, { look: 'sad' }), /rm=\.05/);
+  assert.match(lookFilter({}, { look: 'horror' }), /vignette/);
+  assert.throws(() => lookFilter({ look: 'noir' }, {}), /noir.*epic, sad, horror, warm/);
+  assert.throws(() => lookFilter({}, { look: 'toString' }), /unknown look/);
+  assert.equal(barHeight({}), 0);
+  assert.equal(barHeight({ bars: true }), 138);
+  assert.throws(() => barHeight({ bars: true, format: 'vertical' }), /vertical/);
+  assert.equal(voiceFile('a.wav', 'es'), 'a.wav');
+  assert.equal(voiceFile({ en: 'a', es: 'b' }, 'es'), 'b');
+  assert.equal(voiceFile({ en: 'a' }, 'es'), 'a');
+  assert.equal(voiceFile({ es: 'b' }, 'fr'), undefined);
+  assert.throws(() => voiceFile(['a'], 'en'), /file path/);
+  assert.equal(capDur({}), 3); assert.equal(capDur({}, 2), 2.3); assert.equal(capDur({ d: 1 }, 2), 1);
+  const tone = (a) => Float32Array.from({ length: 9600 }, (_, i) => (i < 4800 ? a * (i & 2 ? 1 : -1) : 0));
+  near(voiceLevel(tone(.02)) * .02, .1259);
+  near(voiceLevel(tone(.5)) * .5, .1259);
+  const spike = tone(.02); spike[0] = 1;
+  assert.ok(voiceLevel(spike) <= .9);
+  assert.throws(() => voiceLevel(tone(.001), 'x.wav'), /no audio.*x\.wav/);
+  assert.throws(() => voiceLevel(new Float32Array(0)), /no audio/);
+  assert.deepEqual(voiceWarnings([{ name: 'a', S: 0, len: 1 }, { name: 'b', S: 1, len: 1 }], 2), []);
+  assert.deepEqual(voiceWarnings([{ name: 'b', S: 1, len: 2 }, { name: 'a', S: 0, len: 1.5 }], 2.5),
+    ['voices overlap: a and b, 0.50s', 'voice of b runs 0.50s past the end of the film']);
+  const bed = new Float32Array(96000).fill(.5), key = new Float32Array(96000).fill(.2, 0, 48000);
+  duck(bed, key, { db: -12, floor: -45, attack: .25, release: .02 });
+  near(bed[40000] / .5, 10 ** (-12 / 20));
+  assert.ok(bed[95999] > bed[50000] && bed[50000] > bed[40000]);
   assert.equal(fitScale(parseMarkup('uno dos'), 600, 10, adv), 10);
   const s = fitScale(parseMarkup('abcdefghij'), 300, 10, adv);
   assert.ok(s < 10 && 60 * s <= 300);
@@ -703,16 +830,28 @@ function main() {
   mkdir(work);
   const tl = timeline(edit);
   for (const c of tl.clips) if (!fs.existsSync(path.join(takes, c.shot + '.mp4'))) throw new Error('missing take ' + c.shot + '.mp4');
+  const barTop = barHeight(edit) / H;
+  for (const c of [{}, ...tl.clips]) lookFilter(c, edit);
+  const caps = (edit.captions || []).map((c) => {
+    const i = clipIndex(tl, c.clip);
+    if (i < 0) throw new Error('caption clip not found: ' + c.clip);
+    const y = c.y ?? (barTop && c.style === 'lower' ? .98 - barTop : undefined); // above the bar, not across its edge
+    return { ...c, y, S: tl.clips[i].start + c.t, name: tl.clips[i].shot };
+  });
+  const perLang = caps.some((c) => c.voice && typeof c.voice === 'object');
   const t0 = Date.now();
+  const voices = loadVoices(caps, path.dirname(editFile), langs);
   const music = loadMusic(edit, path.dirname(editFile));
-  const audio = buildAudio(edit, tl, takes, work, findAssets(opt.assets), music);
-  if (opt['audio-only']) return log('audio at', audio);
-  const files = renderVideo(edit, tl, audio, { takes, out, work, langs, jar: opt.jar, preview: opt.preview, nvenc: opt.nvenc });
+  const audio = buildAudio(edit, tl, takes, work, findAssets(opt.assets), music, { langs, perLang, caps, voices });
+  if (opt['audio-only']) return log('audio at', [...new Set(Object.values(audio))].join(', '));
+  const files = renderVideo(edit, tl, audio, { takes, out, work, langs, caps, voices, jar: opt.jar, preview: opt.preview, nvenc: opt.nvenc });
   const el = (Date.now() - t0) / 1000;
   if (!music.length) { // game sounds alone, to add music in postproduction
-    const wav = path.join(out, `${edit.name || 'trailer'}-audio.wav`);
-    fs.copyFileSync(audio, wav);
-    log('wrote', wav);
+    for (const L of perLang ? langs : langs.slice(0, 1)) {
+      const wav = path.join(out, `${edit.name || 'trailer'}${perLang ? `-${L}` : ''}-audio.wav`);
+      fs.copyFileSync(audio[L], wav);
+      log('wrote', wav);
+    }
   }
   log(`done ${files.join(', ')} | film ${tl.total.toFixed(1)}s, render ${el.toFixed(0)}s (${(el / tl.total).toFixed(2)} s per film second)`);
 }

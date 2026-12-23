@@ -29,7 +29,7 @@ Blocks have no expressions, so characters act with **distance, stillness, where 
 
 ## Dialogue
 
-There are no voices. Prefer a look or an action. When words are needed, use a `lower` caption with the name in accent color: `*Ana:* It was open when I came.` One line at a time, at most ten words, with the speaker in frame. A narrator is a `lower` caption with no name.
+Prefer a look or an action. The voice, if there is one, is a file of the user ([voices.md](voices.md)). When words are needed, use a `lower` caption with the name in accent color: `*Ana:* It was open when I came.` One line at a time, at most ten words, with the speaker in frame. A narrator is a `lower` caption with no name.
 
 ## Trailer of a mod
 
@@ -85,6 +85,8 @@ The first line is `Status: draft` or `Status: approved`. Then:
 - the story in one or two sentences, with the climax marked
 - a table: shot, seconds, what we see, camera and light, caption in every language
 - the music: composed, a file of the user, or none ([music.md](music.md)). Where it plays, where it is silent, and for a composed one its tempo and mood in one line
+- the voices, if there are any: numbered lines, who speaks, which file
+- the look, if the user's words suggest one ([look.md](look.md))
 - every value changed for the film
 - what was left out, and why
 

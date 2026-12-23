@@ -1,0 +1,12 @@
+{
+  "loader": "neoforge",
+  "mc": "1.21.9",
+  "java": 21,
+  "mods": [],
+  "shaderpack": null,
+  "notes": [
+    "no sodium + iris for neoforge 1.21.9: filmed without shaders",
+    "started from fabric-1.21.10"
+  ],
+  "tested": true
+}

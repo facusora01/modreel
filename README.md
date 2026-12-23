@@ -2,7 +2,7 @@
 
 A Claude Code skill that directs cinematic videos inside the real Minecraft, in the feeling you choose: epic, tense, sad, calm, funny or any other. It makes mod trailers that also work as tutorials, vertical reels, clips of one feature, short films, mini series and thumbnails.
 
-Everything is filmed in the real game. A dev-only Fabric source set runs Minecraft at a fixed timestep, so an external camera moves smoothly while player actors and directed mobs play the scene with shaders on. A script then cuts the takes and adds captions in several languages, the game's own sounds and note block music.
+Everything is filmed in the real game. A dev-only Fabric source set runs Minecraft at a fixed timestep, so an external camera moves smoothly while player actors and directed mobs play the scene with shaders on. A script then cuts the takes and adds captions in several languages, the game's own sounds, and music: composed for that video with note blocks, or a file of yours, or none.
 
 ## Commands
 
@@ -41,3 +41,7 @@ Needs Node 18+, ffmpeg, JDK 17 and a graphics card that runs shaders. The mod ne
 - `examples/babyneeds/`: the storyboard, set and edit of a finished two-minute video.
 
 Sodium, Iris and the shader pack are downloaded from Modrinth on the first run. Minecraft sounds and fonts are read from your own installation. None of them are in this repo.
+
+## License
+
+MIT. Minecraft, the mods and the shaders belong to their owners.

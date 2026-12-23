@@ -33,7 +33,7 @@ node <skill>/scripts/post.mjs --project <root> --edit tools/film/<name>.json   a
 node <skill>/scripts/post.mjs --project <root> --gif <shot> <in> <out> name.gif
 ```
 
-All of them write to `<root>/output`.
+Finished files go to `<root>/output`, previews and single scores to `<root>/output/preview`. Everything else stays in `run-film`.
 
 ## Rhythm
 

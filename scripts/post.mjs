@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Film post-production: takes (mp4 + sounds.json) + edit.json -> trailer mp4 per language.
 // Only node stdlib + ffmpeg. --project is the mod repo (default: the current directory); takes are read from
-// <project>/run-film/film, the cut from <project>/tools/film/edit.json, results go to <project>/output.
+// <project>/run-film/film, the cut from <project>/tools/film/edit.json, results go to <project>/output,
+// and what is only to look at or listen to (--preview, --score, --specimen) to <project>/output/preview.
 // "format": "vertical" in the edit renders 1080x1920 and reads takes from <project>/run-film/film-vertical
 // (for --gif, pass --vertical to get that takes dir).
 // Music: "music": [{ "score": name | "file": audio, from, to, gain, fadeIn, fadeOut, loop, start (file only) }].
@@ -859,7 +860,7 @@ function main() {
   const edit = opt.gif ? null : readJson(editFile);
   if (edit) ({ W, H } = frameSize(edit.format));
   const vertical = edit ? edit.format === 'vertical' : opt.vertical;
-  const takes = path.resolve(opt.takes || path.join(ROOT, vertical ? 'run-film/film-vertical' : 'run-film/film')), out = path.resolve(opt.out || path.join(ROOT, 'output'));
+  const takes = path.resolve(opt.takes || path.join(ROOT, vertical ? 'run-film/film-vertical' : 'run-film/film')), out = path.resolve(opt.out || path.join(ROOT, opt.preview || opt.score || opt.specimen ? 'output/preview' : 'output'));
   const work = path.join(takes, '.work'); // in between files stay with the takes: output holds only what is finished
   if (opt.gif) return log('wrote', makeGif(takes, out, opt.gif[0], +opt.gif[1], +opt.gif[2], opt.gifName));
   if (opt.specimen) return log('wrote', specimen(edit, readJson(path.resolve(opt.specimen)), { takes, dir: path.dirname(editFile), jar: opt.jar, shot: opt.shot, t: opt.t || 0, out: path.resolve(opt.out || path.join(out, 'type.png')) }));

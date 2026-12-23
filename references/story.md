@@ -54,14 +54,14 @@ It must work as a tutorial in every tone: someone who never read the mod page un
 `tools/film/series.md` is the memory of the series. Read it before each episode, and update it after. It holds:
 
 - premise, main feeling, language, format, length of an episode
-- characters: name, `slim` or not, what they always hold or wear, how they move, what they want
+- characters: name, skin file, `slim` or not, what they always hold or wear, how they move, what they want
 - places: name, origin, and the Java method that builds each one
 - look: hours of the day, camera habits, caption style, the motif of each character or place
 - episodes: number, title, one line of plot, how it ends, what is still open
 
 Continuity:
 
-- An actor's skin comes from the name, so the same name and the same `slim` always give the same skin. The studio has only the skins that ship with the game. Tell characters apart by armor, item and movement too.
+- An actor's skin comes from the name, so the same name and the same `slim` always give the same skin. For a series, prefer one skin file per character in `tools/film/skins`. Tell characters apart by armor, item and movement too.
 - Build each place in one shared Java method that every episode calls. Changes to a place (a burnt roof) are parameters of that method.
 - Put the episode in the shot names: `e01-door`, `e02-door`. Takes with the same name overwrite each other.
 

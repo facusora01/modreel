@@ -59,7 +59,7 @@ tasks.register('filmSetup') {
         new File(dir, 'config/iris.properties').text = "enableShaders=true\nshaderPack=${pack.name}\n"
         new File(dir, 'options.txt').text = [
             'renderDistance:10', 'enableVsync:false', 'maxFps:260', 'tutorialStep:none', 'onboardAccessibility:false',
-            'pauseOnLostFocus:false', 'guiScale:2', 'graphicsMode:1', 'renderClouds:"true"', 'particles:0',
+            'pauseOnLostFocus:false', 'guiScale:0', 'graphicsMode:1', 'renderClouds:"true"', 'particles:0',
             'soundCategory_master:1.0', 'soundCategory_music:0.0', 'soundCategory_record:0.0', 'soundCategory_weather:0.0',
             'soundCategory_block:0.0', 'soundCategory_hostile:0.0', 'soundCategory_neutral:0.0', 'soundCategory_player:0.0',
             'soundCategory_ambient:0.0', 'soundCategory_voice:0.0', 'showSubtitles:false', 'narrator:0', 'chatVisibility:2',

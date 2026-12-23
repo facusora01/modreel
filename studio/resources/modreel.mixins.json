@@ -4,7 +4,9 @@
   "package": "modreel.studio.mixin",
   "compatibilityLevel": "JAVA_17",
   "mixins": [
-    "MinecraftServerMixin"
+    "MinecraftServerMixin",
+    "ServerPlayerMixin",
+    "ServerLevelMixin"
   ],
   "client": [
     "MinecraftMixin",
@@ -14,7 +16,14 @@
     "GameRendererMixin",
     "SoundEngineMixin",
     "NameTagMixin",
-    "IrisTimerMixin"
+    "IrisTimerMixin",
+    "GuiMixin",
+    "GameModeAccessor",
+    "MouseHandlerMixin",
+    "KeyboardHandlerMixin",
+    "ToastMixin",
+    "SkinMixin",
+    "RemotePlayerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

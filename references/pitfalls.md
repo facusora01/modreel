@@ -18,6 +18,7 @@ Symptom first. All of these happened.
 | Grass, fence or lantern fills the lens | The camera started behind it | Put the camera inside the pen and clear the plants there |
 | Walls of dirt around the set | `flatten` cut into hills | Choose flatter ground with the scan, and blend the edges |
 | Picture not 1080 high | Title bar | The window is undecorated; keep it so |
+| The tooltip does not show | The cursor uses interface pixels, and they change with the format | See the sizes in interface.md |
 | Water does not look as the mod paints it | The shader draws its own water | Leave that feature out, or film it without shaders. Never describe what is not seen. |
 | `Unknown variable: BIOME_...` in the log | The shader pack mentions newer versions | Harmless |
 | The final mp4 does not open | It is still being written | Render to a temporary name. Never start a render while the user is watching the file. |

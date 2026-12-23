@@ -21,6 +21,8 @@ Both layouts work: a mod with `src/main` at the root, and a multi-loader repo wi
 
 The first run downloads Sodium, Iris and Complementary Reimagined from Modrinth into `run-film`. They are not redistributed.
 
+Skins of the characters go in `tools/film/skins`, voices in `tools/film/voices`.
+
 ## Wire the mod in
 
 1. The default `origin()` is a flat meadow that works with the default seed. To film somewhere else, run the film task with `-Pscan`, pick a spot and put it there.

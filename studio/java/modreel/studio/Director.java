@@ -8,8 +8,19 @@ public final class Director {
 
     private static int cachedFrame = Integer.MIN_VALUE;
     private static Pose cached;
+    /** Cursor for screens during a take, in gui-scaled pixels. */
+    public static volatile double mouseX;
+    public static volatile double mouseY;
 
     private Director() {
+    }
+
+    public static boolean names() {
+        return Clock.rolling && shot != null && shot.names;
+    }
+
+    public static boolean hud() {
+        return Clock.rolling && shot != null && shot.hud;
     }
 
     /** Index of the frame inside the take: negative before the first picture. */

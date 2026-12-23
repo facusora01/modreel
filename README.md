@@ -182,7 +182,6 @@ Then, in your mod's repo:
 | `studio/` | The film engine for Minecraft, templates, and an empty project for stories |
 | `scripts/` | Setup, filming, editing, music and thumbnails. Node only, no packages |
 | [`examples/last-lamp`](examples/last-lamp) | The short film and every clip on this page |
-| [`examples/babyneeds`](examples/babyneeds) | The storyboard and edit of a two-minute mod trailer |
 
 Sodium, Iris and the Complementary shaders are downloaded from Modrinth on the first run. Minecraft's sounds and fonts are read from your own installation. None of them are in this repo.
 

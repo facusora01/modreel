@@ -15,8 +15,6 @@ import java.util.function.Supplier;
 import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.platform.NativeImage;
 
-import net.fabricmc.fabric.api.event.player.UseEntityCallback;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.resources.DefaultPlayerSkin;
@@ -166,9 +164,7 @@ public final class Actor extends ServerPlayer {
     public Actor interact(Entity e, InteractionHand hand) {
         lookAt(e);
         snapLook();
-        InteractionResult r = UseEntityCallback.EVENT.invoker().interact(this, serverLevel(), hand, e, null);
-        if (r == InteractionResult.PASS) r = interactOn(e, hand);
-        if (r.consumesAction()) swing(hand, true);
+        if (Loader.useEntity(this, e, hand).consumesAction()) swing(hand, true);
         return this;
     }
 
@@ -191,7 +187,7 @@ public final class Actor extends ServerPlayer {
             throw new IllegalArgumentException("skin " + file + ": give only a file name from input/skins");
         }
         // the run dir is <repo>/run-film
-        Path path = FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize().resolveSibling("input/skins").resolve(file);
+        Path path = Minecraft.getInstance().gameDirectory.toPath().toAbsolutePath().normalize().resolveSibling("input/skins").resolve(file);
         if (!Files.exists(path)) path = path.resolve("../../../tools/film/skins").normalize().resolve(file); // projects set up before input existed
         NativeImage image;
         try (InputStream in = Files.newInputStream(path)) {
@@ -204,6 +200,10 @@ public final class Actor extends ServerPlayer {
             image.close();
             throw new IllegalArgumentException("skin " + file + " is " + size + ", it must be 64x64");
         }
+        return skin(image);
+    }
+
+    Actor skin(NativeImage image) {
         ResourceLocation id = new ResourceLocation("modreel_studio", "skins/" + getUUID());
         Minecraft mc = Minecraft.getInstance();
         mc.execute(() -> mc.getTextureManager().register(id, new DynamicTexture(image)));

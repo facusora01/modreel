@@ -33,6 +33,4 @@ Symptom first. All of these happened.
 - Motion problems (circles, jitter, sliding) hide in still frames. Follow one mob across the sheet and ask what path it took.
 - When a mob does not do what the code says, do not guess twice. Log its state each second and film that shot alone as a draft.
 
-## Other Minecraft versions
-
-The engine is written and tested for 1.20.1 with Fabric. For another version, the things that change are the mixins (timer, camera, sound engine), Sodium, Iris and shader pack versions, and the `ServerPlayer` constructor. Film in 1.20.1 if the mod has that version: viewers do not see the difference. Port the engine only when the feature exists just in a newer one.
+For another Minecraft version or loader, see [versions.md](versions.md).

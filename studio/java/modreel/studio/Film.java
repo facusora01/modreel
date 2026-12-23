@@ -15,10 +15,6 @@ import java.util.stream.Stream;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.logging.LogUtils;
 
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
@@ -40,10 +36,11 @@ import org.slf4j.Logger;
  * The film studio: creates a fixed world, builds each shot of the mod's Reel, runs it in lockstep film time and
  * records it. Dev only; run it with the runFilm gradle task.
  */
-public final class Film implements ClientModInitializer {
+public final class Film {
     public static final Logger LOG = LogUtils.getLogger();
     /** The mod's storyboard. */
     static Reel reel;
+    private static Film film;
     /** First air block above the ground at the middle of the set. Script coordinates are relative to this. */
     public static BlockPos ORIGIN;
     /** True when the run films 1080x1920; a Storyboard can read it to choose other camera keys. */
@@ -55,6 +52,7 @@ public final class Film implements ClientModInitializer {
 
     private St st = St.BOOT;
     private int wait;
+    private final long born = System.nanoTime();
     private Shot shot;
     private Stage stage;
     /** Every shot is run once unfilmed first; the camera as declared, for the second setup. */
@@ -72,28 +70,40 @@ public final class Film implements ClientModInitializer {
         return server.getPlayerList().getPlayers().isEmpty() ? null : server.getPlayerList().getPlayers().get(0);
     }
 
-    @Override
-    public void onInitializeClient() {
-        reel = FabricLoader.getInstance().getEntrypoints("modreel", Reel.class).stream().findFirst()
-                .orElseThrow(() -> new IllegalStateException("no 'modreel' entrypoint in modreel_studio's fabric.mod.json"));
+    /** At the end of every client tick (MinecraftMixin); the first one starts the studio. */
+    public static void clientTick(Minecraft mc) {
+        try {
+            if (film == null) start();
+            film.tick(mc);
+        } catch (Exception e) {
+            LOG.error("film failed", e);
+            Clock.stop();
+            mc.stop();
+        }
+    }
+
+    private static void start() throws ReflectiveOperationException {
+        film = new Film();
+        String name = System.getProperty("film.reel");
+        if (name == null) throw new IllegalStateException("no -Dfilm.reel: film.gradle sets it to the storyboard class");
+        reel = (Reel) Class.forName(name).getDeclaredConstructor().newInstance();
         ORIGIN = reel.origin();
         Clock.fps = Integer.getInteger("film.fps", 60);
-        ClientPlayNetworking.registerGlobalReceiver(Clock.SYNC, (mc, handler, buf, sender) -> Clock.onMarker(buf.readInt()));
-        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            try {
-                tick(mc);
-            } catch (Exception e) {
-                LOG.error("film failed", e);
-                Clock.stop();
-                mc.stop();
-            }
-        });
     }
 
     private void tick(Minecraft mc) throws Exception {
         switch (st) {
             case BOOT -> {
-                if (!(mc.screen instanceof TitleScreen) || mc.getOverlay() != null || ++wait < 40) return;
+                if (!(mc.screen instanceof TitleScreen) || mc.getOverlay() != null) {
+                    if (System.nanoTime() - born < 180_000_000_000L) return;
+                    // a warning or an error screen would keep the run waiting for ever, in silence
+                    LOG.error("film failed: no title screen after 3 minutes, the game shows {}", mc.screen == null
+                            ? "no screen" : mc.screen.getClass().getName() + " \"" + mc.screen.getTitle().getString() + "\"");
+                    st = St.DONE;
+                    mc.stop();
+                    return;
+                }
+                if (++wait < 40) return;
                 LOG.info("GL_RENDERER: {}", GlStateManager._getString(7937));
                 // A decorated window is clamped by the desktop; without the frame it is a clean WxH, even taller than it.
                 long win = mc.getWindow().getWindow();

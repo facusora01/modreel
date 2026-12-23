@@ -4,5 +4,9 @@ pluginManagement {
         mavenCentral()
         gradlePluginPortal()
     }
+    // the versions are in gradle.properties, so that a story can use another Minecraft
+    plugins {
+        id 'fabric-loom' version "${loom_version}"
+    }
 }
 rootProject.name = 'story'

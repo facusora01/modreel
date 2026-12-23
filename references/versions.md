@@ -1,0 +1,56 @@
+# Other Minecraft versions and loaders
+
+Plans, editing, music, captions and thumbnails work for every version. Only the film engine depends on it, because it hooks into Minecraft's own code. An engine adapted to one loader and one version is a **port**.
+
+| Port | Shaders |
+|---|---|
+| Fabric 1.20.1 | Sodium, Iris |
+| Fabric 1.21.1 | Sodium, Iris |
+| NeoForge 1.21.1 | Sodium, Iris |
+| Forge 1.20.1 | Embeddium, Oculus. Lightning bolts look fainter than on Fabric |
+| Forge 1.21.1 | None: those mods do not exist for it, so it films with Minecraft's own light |
+
+They are in `<skill>/studio/ports`, and `setup.mjs` picks the right one by itself. If there is none, it says so. Make it then, once: every later project on that version uses it.
+
+## Before you make one
+
+- If the mod also has a version with a port, and the feature exists there, film that one. Viewers do not see the difference, and it is done today. If the repo keeps one branch per version, use the branch of that version in its own `git worktree`.
+- Otherwise tell the user that this version is new to the skill, that adapting it comes before filming, and that it opens the game several times. Then do it. Do not ask them to write code.
+- Older than 1.17 is not supported.
+
+## Make a port
+
+```
+node <skill>/scripts/port.mjs start --project <root>    nearest engine, and the shader mods of this version
+node <skill>/scripts/port.mjs check --project <root>    compile, shows only the errors
+node <skill>/scripts/port.mjs test  --project <root>    films four check shots
+node <skill>/scripts/port.mjs save  --project <root>    keeps it in the skill
+```
+
+1. `start`. If it lists `.rej` files, those changes did not fit: make them by hand and delete the files. If it names the port of another loader for the same version, read that patch: it holds what Minecraft itself changed.
+2. Fix the engine in the project, in `src/film/java/modreel/studio`, and repeat `check` until it passes. Do not guess names: read the game's code (`genSources`, or `javap` on the mapped jar in the Gradle caches).
+3. `test`. A mixin that aims at a method that is gone fails here and not in `check`: read `run-film/check.log`. Then open every contact sheet with Read, go through the list that `test` prints, and compare it with a sheet of a port that works. The self checks do not see everything.
+4. `save`. It refuses an engine that has not passed `test` exactly as it is.
+5. Run `setup.mjs` again and film one real shot of the mod.
+
+Never take a check out to make it pass. If one cannot be met, tell the user what will not work in that version.
+
+A fix that every version needs goes in `<skill>/studio/java`, not in a port. After it, run `test` again on the ports it touches.
+
+## What usually changes
+
+| Part | Example |
+|---|---|
+| Frame timer | `Timer` became `DeltaTracker.Timer` in 1.21 |
+| HUD and crosshair methods | They take a `DeltaTracker` in 1.21. On Forge 1.20.1 `ForgeGui` replaces `Gui.render` |
+| Skins | `getSkinTextureLocation` became `getSkin()` |
+| Ping packet, server tick time, `ServerPlayer` and its connection | Another package, nanoseconds, more constructor arguments |
+| `ResourceLocation`, `finalizeSpawn`, `createFreshLevel` | Other arguments |
+| Reading the finished frame | From 1.21.5 on Minecraft draws in another way: expect work in `Recorder` |
+| Java | 17 up to 1.20.4, 21 up to 1.21.11, 25 from 26.1. The scripts look for it in `JAVA_HOME` and `~/.gradle/jdks` |
+
+| Symptom | Cause |
+|---|---|
+| Stops with "no title screen after 3 minutes" | Another screen is open, and the message names it. Often a mod that failed to load |
+| An actor lying down is turned a quarter | The loader gives a bed direction when there is no bed: see `BedMixin` |
+| Every take is black, or there are no shaders | The shader mods did not load: look for them in the log |

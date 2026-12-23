@@ -1,0 +1,12 @@
+{
+  "loader": "forge",
+  "mc": "1.21.1",
+  "java": 21,
+  "mods": [],
+  "shaderpack": null,
+  "notes": [
+    "no sodium + iris for forge 1.21.1: filmed without shaders",
+    "started from forge-1.20.1"
+  ],
+  "tested": true
+}

@@ -1,10 +1,22 @@
-// modreel film studio build. setup.mjs copies this to tools/film/film.gradle and adds, at the end of the Fabric
-// module's build.gradle (after plugins, dependencies and loom):
-//   ext.modreel = [modId: 'yourmod']
+// modreel film studio build. setup.mjs copies this to tools/film/film.gradle and adds, at the end of the mod
+// module's build.gradle (after plugins, dependencies and the loader's own blocks):
+//   ext.modreel = [modId: 'yourmod', reel: 'your.package.film.Storyboard']
 //   apply from: rootProject.file('tools/film/film.gradle')
-// Run: gradlew runFilm [-Pshots=a,b] [-Pdraft] [-Pscan] [-Pstills=1.5,3] [-Pfps=30] [-Pvertical]; the run dir is <repo root>/run-film.
+// Run: gradlew runFilm [-Pshots=a,b] [-Pdraft] [-Pscan] [-Pstills=1.5,3] [-Pfps=40] [-Pvertical] [-Preel=class]; the run
+// dir is <repo root>/run-film. Works with fabric-loom, net.neoforged.moddev, net.neoforged.moddev.legacyforge and
+// net.minecraftforge.gradle 6. The engine's version is tools/film/port.json.
+import java.security.MessageDigest
 
-def filmRunDir = project.relativePath(rootProject.file('run-film'))
+def filmDir = rootProject.file('run-film')
+// relative: that is what loom takes, and its run blocks do not see rootProject
+def filmRunDir = project.relativePath(filmDir)
+def port = new groovy.json.JsonSlurper().parse(rootProject.file('tools/film/port.json'))
+def kind = ['fabric-loom', 'net.neoforged.moddev.legacyforge', 'net.neoforged.moddev', 'net.minecraftforge.gradle']
+        .find { plugins.hasPlugin(it) }
+if (!kind) {
+    throw new GradleException('modreel: unknown build plugin; supported: fabric-loom, net.neoforged.moddev, '
+            + 'net.neoforged.moddev.legacyforge, net.minecraftforge.gradle')
+}
 
 sourceSets {
     film {
@@ -13,51 +25,141 @@ sourceSets {
     }
 }
 
-loom {
-    mods {
-        maybeCreate(modreel.modId).sourceSet sourceSets.main
-        modreel_studio { sourceSet sourceSets.film }
+// ---------- the run: the same on every loader ----------
+def vertical = project.hasProperty('vertical')
+def jvm = ['-Xmx4G', "-Dfilm.reel=${project.findProperty('reel') ?: modreel.reel}".toString()]
+if (vertical) jvm << '-Dfilm.vertical=true'
+['shots', 'stills', 'fps'].each { k -> if (project.hasProperty(k)) jvm << "-Dfilm.${k}=${project.property(k)}".toString() }
+['draft', 'scan'].each { k -> if (project.hasProperty(k)) jvm << "-Dfilm.${k}=true".toString() }
+def game = ['--width', vertical ? '1080' : '1920', '--height', vertical ? '1920' : '1080']
+def user = ['--username', 'Director']
+
+// ---------- Sodium, Iris and the shader pack of this port (downloaded, never committed) ----------
+def sha512 = { File f ->
+    def md = MessageDigest.getInstance('SHA-512')
+    f.eachByte(1 << 16) { b, n -> md.update(b, 0, n) }
+    md.digest().encodeHex().toString()
+}
+def fetch = { Map d, File to ->
+    if (to.exists() && sha512(to) == d.sha512) return
+    to.parentFile.mkdirs()
+    def tmp = new File(to.parentFile, to.name + '.part')
+    new URL(d.url).openConnection().with { c ->
+        c.setRequestProperty('User-Agent', 'modreel')
+        c.inputStream.withCloseable { i -> tmp.withOutputStream { it << i } }
     }
-    runs {
-        film {
-            client()
-            source sourceSets.film
-            runDir filmRunDir
-            vmArg '-Xmx4G'
-            def vertical = project.hasProperty('vertical')
-            programArgs '--width', vertical ? '1080' : '1920', '--height', vertical ? '1920' : '1080', '--username', 'Director'
-            if (vertical) vmArg '-Dfilm.vertical=true'
-            ['shots', 'stills', 'fps'].each { k ->
-                if (project.hasProperty(k)) vmArg "-Dfilm.${k}=${project.property(k)}"
+    if (sha512(tmp) != d.sha512) {
+        tmp.delete()
+        throw new GradleException("modreel: wrong checksum for ${d.url}")
+    }
+    to.delete()
+    if (!tmp.renameTo(to)) throw new GradleException("modreel: cannot write ${to}")
+}
+// Forge up to 1.20.4 ships its mods with SRG names: in a dev run they must be remapped, not dropped in mods/
+// (tools/film/port.json is one per repo: another loader's module must not remap these)
+def srg = port.loader == 'forge' && (kind == 'net.neoforged.moddev.legacyforge'
+        || (kind == 'net.minecraftforge.gradle' && (port.mc ==~ /1\.(1\d|20(\.[1-4])?)/)))
+def plain = srg ? [] : port.mods
+
+// ---------- the loader ----------
+if (kind == 'fabric-loom') {
+    loom {
+        mods {
+            maybeCreate(modreel.modId).sourceSet sourceSets.main
+            modreel_studio { sourceSet sourceSets.film }
+        }
+        runs {
+            film {
+                client()
+                source sourceSets.film
+                runDir filmRunDir
+                jvm.each { vmArg it }
+                programArgs(*(game + user))
             }
-            if (project.hasProperty('draft')) vmArg '-Dfilm.draft=true'
-            if (project.hasProperty('scan')) vmArg '-Dfilm.scan=true'
+        }
+    }
+} else if (kind.startsWith('net.neoforged')) {
+    def mdg = kind.endsWith('legacyforge') ? legacyForge : neoForge
+    mdg.addModdingDependenciesTo(sourceSets.film)
+    if (!mdg.mods.findByName(modreel.modId)) mdg.mods.create(modreel.modId).sourceSet(sourceSets.main)
+    mdg.mods.create('modreel_studio').sourceSet(sourceSets.film)
+    mdg.runs.create('film') { run ->
+        run.client()
+        run.sourceSet = sourceSets.film
+        run.gameDirectory = filmDir
+        jvm.each { run.jvmArgument(it) }
+        (game + user).each { run.programArgument(it) }
+        if (kind.endsWith('legacyforge')) ['--mixin.config', 'modreel.mixins.json'].each { run.programArgument(it) }
+    }
+} else {
+    // Forge 49+ wants classes and resources of a mod in one folder, when the mod's own source sets are set up so
+    if (sourceSets.main.output.resourcesDir == sourceSets.main.java.destinationDirectory.get().asFile) {
+        def dir = layout.buildDirectory.dir('sourcesSets/film')
+        sourceSets.film.output.resourcesDir = dir
+        sourceSets.film.java.destinationDirectory = dir
+    }
+    minecraft.runs {
+        film {
+            parent minecraft.runs.client
+            workingDirectory filmDir
+            jvmArgs(*jvm)
+            // the client run may set a name already: twice is an error
+            args(*(game + (minecraft.runs.client.args.any { it.toString().startsWith('--username') } ? [] : user)))
+            args '--mixin.config', 'modreel.mixins.json'
+            if (srg) { // the mixins of the shader mods name SRG members
+                property 'mixin.env.remapRefMap', 'true'
+                property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+            }
+            mods {
+                maybeCreate(modreel.modId).source sourceSets.main
+                modreel_studio { source sourceSets.film }
+            }
         }
     }
 }
 
-// One-off: Sodium, Iris and the shader pack (downloaded, never committed), iris.properties and options.txt in
-// run-film. Sodium and Iris go in as plain mods because Loom 1.7 refuses jars built with a newer Loom; the loader
-// remaps them in the dev environment.
+if (srg && port.mods) {
+    // as repository artifacts, so that the loader's plugin can remap them
+    def dir = new File(filmDir, 'remap')
+    def wanted = gradle.startParameter.taskNames.any { it.contains('Film') }
+    def have = port.mods.findAll { m ->
+        def jar = new File(dir, m.file.replace('.jar', '-1.jar'))
+        if (wanted) fetch(m, jar)
+        jar.exists()
+    }
+    repositories { flatDir { dirs dir } }
+    def scope
+    if (kind.endsWith('legacyforge')) {
+        obfuscation.createRemappingConfiguration(configurations.filmRuntimeOnly)
+        scope = 'modFilmRuntimeOnly'
+    } else scope = 'filmRuntimeOnly'
+    have.each { m ->
+        def dep = "modreel:${m.file.replace('.jar', '')}:1".toString()
+        dependencies.add(scope, kind == 'net.minecraftforge.gradle' ? fg.deobf(dep) : dep)
+    }
+}
+
+// ---------- the run dir ----------
 tasks.register('filmSetup') {
-    def dir = rootProject.file('run-film')
     doLast {
-        [['mods/sodium-fabric-0.5.13+mc1.20.1.jar', 'https://cdn.modrinth.com/data/AANobbMI/versions/OihdIimA/sodium-fabric-0.5.13%2Bmc1.20.1.jar'],
-         ['mods/iris-1.7.6+mc1.20.1.jar', 'https://cdn.modrinth.com/data/YL57xq9U/versions/s5eFLITc/iris-1.7.6%2Bmc1.20.1.jar']].each { f, u ->
-            def jar = new File(dir, f)
-            if (!jar.exists()) {
-                jar.parentFile.mkdirs()
-                new URL(u).withInputStream { i -> jar.withOutputStream { it << i } }
-            }
+        // only what the previous port put there is taken away, never what the user added
+        def state = new File(filmDir, 'port.files.json')
+        def files = plain.collect { "mods/${it.file}".toString() }
+        def pack = port.shaderpack
+        if (pack) files << "shaderpacks/${pack.file}".toString()
+        if (state.exists()) (new groovy.json.JsonSlurper().parse(state) - files).each { new File(filmDir, it).delete() }
+        filmDir.mkdirs()
+        state.text = groovy.json.JsonOutput.toJson(files)
+        plain.each { fetch(it, new File(filmDir, "mods/${it.file}")) }
+        if (pack) fetch(pack, new File(filmDir, "shaderpacks/${pack.file}"))
+
+        new File(filmDir, 'config').mkdirs()
+        def props = ['iris', 'oculus'].collect { new File(filmDir, "config/${it}.properties") }
+        props.each { it.delete() }
+        if (pack && port.mods) {
+            props[port.mods.any { it.file.toLowerCase().contains('oculus') } ? 1 : 0].text = "enableShaders=true\nshaderPack=${pack.file}\n"
         }
-        def pack = new File(dir, 'shaderpacks/ComplementaryReimagined_r5.10.1.zip')
-        if (!pack.exists()) {
-            pack.parentFile.mkdirs()
-            new URL('https://cdn.modrinth.com/data/HVnmMxH1/versions/fokAwHpM/ComplementaryReimagined_r5.10.1.zip').withInputStream { i -> pack.withOutputStream { it << i } }
-        }
-        new File(dir, 'config').mkdirs()
-        new File(dir, 'config/iris.properties').text = "enableShaders=true\nshaderPack=${pack.name}\n"
-        new File(dir, 'options.txt').text = [
+        new File(filmDir, 'options.txt').text = [
             'renderDistance:10', 'enableVsync:false', 'maxFps:260', 'tutorialStep:none', 'onboardAccessibility:false',
             'pauseOnLostFocus:false', 'guiScale:0', 'graphicsMode:1', 'renderClouds:"true"', 'particles:0',
             'soundCategory_master:1.0', 'soundCategory_music:0.0', 'soundCategory_record:0.0', 'soundCategory_weather:0.0',

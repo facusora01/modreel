@@ -11,6 +11,7 @@
   ],
   "client": [
     "MinecraftMixin",
+    "PingMixin",
     "TimerMixin",
     "UtilMixin",
     "CameraMixin",
@@ -25,6 +26,7 @@
     "ToastMixin",
     "SkinMixin",
     "RemotePlayerMixin",
+    "BedMixin",
     "InvisibleMixin"
   ],
   "injectors": {

@@ -11,6 +11,6 @@ Arguments: $ARGUMENTS
 
 # Setup
 
-Follow `<skill>/references/setup.md`. Run the script, wire the mod in, and film one draft shot of the main feature.
+Follow `<skill>/references/setup.md`. Run the script. If it says that there is no port for this version, make one with `<skill>/references/versions.md`. Wire the mod in, and film one draft shot of the main feature.
 
 Done when that draft shows the mod's effect on its contact sheet. Finish with the files you added and the next command: `/modreel:plan`.

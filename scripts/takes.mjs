@@ -166,10 +166,10 @@ export function watch(good) {
   let shot, encoded, failed;
   return (line) => {
     let m;
-    if ((m = /\] shot (.+): setup/.exec(line))) { shot = m[1]; encoded = failed = false; }
+    if ((m = /\(Film\) shot (.+): setup/.exec(line))) { shot = m[1]; encoded = failed = false; }
     else if (/ERROR.*(film failed|ffmpeg pipe|capture|finishing take)/.test(line)) failed = true;
     else if (/\.mp4 done, .*ffmpeg exit 0\b/.test(line)) encoded = true;
-    else if ((m = /\] shot (.+): done/.exec(line)) && m[1] === shot && encoded && !failed) good(shot);
+    else if ((m = /\(Film\) shot (.+): done/.exec(line)) && m[1] === shot && encoded && !failed) good(shot);
   };
 }
 
@@ -235,10 +235,10 @@ public final class Storyboard implements Reel {
 
     const got = [], line = watch((s) => got.push(s));
     for (const [s, exit, error] of [['a', 0], ['b', 1], ['c', 0, 'capture']]) {
-      line(`[x] shot ${s}: setup`);
-      if (error) line(`[t/ERROR] ${error}`);
-      line(`[x] ${s}.mp4 done, 9 frames, ffmpeg exit ${exit}`);
-      line(`[x] shot ${s}: done`);
+      line(`[23:18:43] [Render thread/INFO] (Film) shot ${s}: setup`);
+      if (error) line(`[23:18:50] [Render thread/ERROR] (Film) ${error} failed`);
+      line(`[23:18:57] [Render thread/INFO] (Film) ${s}.mp4 done, 9 frames, ffmpeg exit ${exit}`);
+      line(`[23:18:43] [Render thread/INFO] (Film) shot ${s}: done`);
     }
     assert.deepEqual(got, ['a']);
   } finally {

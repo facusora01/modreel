@@ -92,6 +92,12 @@ export function findPort(loader, mc, ports = PORTS) {
   return null;
 }
 
+/** The first Storyboard. Since 26.2 the constants of EntityType are in EntityTypes. */
+export function storyboard(pkg, mc) {
+  const text = fill(fs.readFileSync(path.join(STUDIO, 'Storyboard.java.template'), 'utf8'), { PKG: pkg });
+  return versionNumber(mc) < versionNumber('26.2') ? text : text.replace(/\bEntityType\b/g, 'EntityTypes');
+}
+
 /** Everything but the engine: metadata, gradle, the port that film.gradle reads, and the user's own files. */
 export function wire(d, port, o = {}) {
   const rel = (...p) => path.relative(d.root, path.join(d.dir, ...p)).replaceAll('\\', '/');
@@ -117,7 +123,7 @@ export function wire(d, port, o = {}) {
   // yours: created once
   const langs = JSON.stringify((o.langs || 'en').split(',').map((s) => s.trim()).filter(Boolean));
   keep(path.join(film, 'java', ...d.pkg.split('.'), 'film/Storyboard.java'),
-    () => fill(fs.readFileSync(path.join(STUDIO, 'Storyboard.java.template'), 'utf8'), { PKG: d.pkg }),
+    () => storyboard(d.pkg, d.mc),
     rel('src/film/java', ...d.pkg.split('.'), 'film/Storyboard.java'));
   keep(path.join(d.root, 'tools/film/edit.json'),
     () => fs.readFileSync(path.join(STUDIO, 'edit.json.template'), 'utf8').replace('["__LANGS__"]', langs), 'tools/film/edit.json');
@@ -241,6 +247,7 @@ function selftest() {
   assert.equal(findPort('fabric', '1.21.6', path.join(tmp, 'ports')).key, 'fabric-1.21.8');
   assert.equal(findPort('neoforge', '1.21.6', path.join(tmp, 'ports')), null);
   assert.equal(fill('a __X__ __Y__', { X: 1 }), 'a 1 __Y__');
+  assert.ok(storyboard('p', '26.1.2').includes('EntityType.COW') && storyboard('p', '26.2').includes('EntityTypes.COW'));
 
   // wiring a toml project, and an old ext.modreel line getting the storyboard's name
   clean();

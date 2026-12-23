@@ -1,6 +1,8 @@
-# Comedy and script
+# Comedy
 
-## The shape that works
+Read this only when the user wants something funny. The rest of the script is in [story.md](story.md).
+
+## The shape that works for a mod
 
 **Teach first, then break it.** The first two thirds are short, clear lessons in a calm tone. The last third is one gag that uses what the viewer has just learned. The gag is funny because the rules are already known.
 
@@ -41,32 +43,4 @@ One or two, so the tone is set before the big gag:
 - Caption: `Hit a baby...` Then the mother paws the ground, charges, and the player flies. Stamp: `BAD IDEA`.
 - Caption: `Maybe close the door...` after the pig has already gone in. The caption is late on purpose.
 
-## Captions
-
-- **One idea, at most seven words**, one line. Put the key word in accent color with `*asterisks*`.
-- Say what to do or what happens, not how good it is. `Bare pen, no milk: move the herd`.
-- Teach the controls exactly: `Sneak + right-click to check on them`, with `with an empty hand` in small type below.
-- When the mod answers with a message, show that message word for word, with the real values from that take. Check them in the game log.
-- The comic part needs almost no captions. If you feel you must explain, fix the shot.
-- **Translate the joke, not the words.** Use the register of the mod's own language file.
-- Never claim a feature in a caption that the picture does not show.
-
-## Lesson order
-
-1. Title over a flight above the set. Name, one line of promise. Under 6 s.
-2. The one rule that makes this mod different.
-3. What the player has to do about it.
-4. What happens over time, or at scale.
-5. How to check or control it.
-6. What goes wrong if they ignore it (first joke).
-7. Variety: species, blocks, variants, one walk past all of them.
-8. The gag.
-9. End card: name, loaders. Everybody together at sunset, the culprit in the middle.
-
-## A feature clip
-
-8 to 25 s, one idea: **problem, feature, consequence**. Start inside the action, with no title. Show the feature in the first 3 seconds. End on the joke or on the result. For a page or a post, make it loop: the last frame close to the first.
-
-## The script file
-
-`tools/film/SCRIPT.md` holds: the gag in one sentence, a table with shot name and what we see, the music plan, and a list of everything changed for the film. Captions and cut times live only in `edit.json`, so there is one place to change them.
+Translate the joke, not the words.

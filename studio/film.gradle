@@ -2,7 +2,7 @@
 // module's build.gradle (after plugins, dependencies and loom):
 //   ext.modreel = [modId: 'yourmod']
 //   apply from: rootProject.file('tools/film/film.gradle')
-// Run: gradlew runFilm [-Pshots=a,b] [-Pdraft] [-Pscan] [-Pstills=1.5,3] [-Pfps=30]; the run dir is <repo root>/run-film.
+// Run: gradlew runFilm [-Pshots=a,b] [-Pdraft] [-Pscan] [-Pstills=1.5,3] [-Pfps=30] [-Pvertical]; the run dir is <repo root>/run-film.
 
 def filmRunDir = project.relativePath(rootProject.file('run-film'))
 
@@ -24,7 +24,9 @@ loom {
             source sourceSets.film
             runDir filmRunDir
             vmArg '-Xmx4G'
-            programArgs '--width', '1920', '--height', '1080', '--username', 'Director'
+            def vertical = project.hasProperty('vertical')
+            programArgs '--width', vertical ? '1080' : '1920', '--height', vertical ? '1920' : '1080', '--username', 'Director'
+            if (vertical) vmArg '-Dfilm.vertical=true'
             ['shots', 'stills', 'fps'].each { k ->
                 if (project.hasProperty(k)) vmArg "-Dfilm.${k}=${project.property(k)}"
             }

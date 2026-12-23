@@ -45,6 +45,10 @@ public final class Film implements ClientModInitializer {
     static Reel reel;
     /** First air block above the ground at the middle of the set. Script coordinates are relative to this. */
     public static BlockPos ORIGIN;
+    /** True when the run films 1080x1920; a Storyboard can read it to choose other camera keys. */
+    public static final boolean VERTICAL = Boolean.getBoolean("film.vertical");
+    static final int W = VERTICAL ? 1080 : 1920;
+    static final int H = VERTICAL ? 1920 : 1080;
 
     private enum St { BOOT, JOIN, NEXT, LOAD, SETTLE, WARM, TAKE, DONE }
 
@@ -86,11 +90,11 @@ public final class Film implements ClientModInitializer {
             case BOOT -> {
                 if (!(mc.screen instanceof TitleScreen) || mc.getOverlay() != null || ++wait < 40) return;
                 LOG.info("GL_RENDERER: {}", GlStateManager._getString(7937));
-                // A decorated 1080p window is clamped by the desktop; without the frame it is a clean 1920x1080.
+                // A decorated window is clamped by the desktop; without the frame it is a clean WxH, even taller than it.
                 long win = mc.getWindow().getWindow();
                 GLFW.glfwSetWindowAttrib(win, GLFW.GLFW_DECORATED, GLFW.GLFW_FALSE);
                 GLFW.glfwSetWindowPos(win, 0, 0);
-                GLFW.glfwSetWindowSize(win, 1920, 1080);
+                GLFW.glfwSetWindowSize(win, W, H);
                 createWorld(mc);
                 st = St.JOIN;
                 wait = 0;

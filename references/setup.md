@@ -28,6 +28,17 @@ The first run downloads Sodium, Iris and Complementary Reimagined from Modrinth 
 3. If a feature depends on chance, set its config in `run-film/config` and write it in `tools/film/SCRIPT.md`.
 4. Film one draft shot of the main feature before you build the set. If the mod's effect does not show up there, nothing else matters yet.
 
+## A story with no mod
+
+The studio lives in a Fabric project, so a story needs one. This skill has an empty one, ready for the studio:
+
+```
+cp -r <skill>/studio/blank <new folder>
+node <skill>/scripts/setup.mjs --project <new folder> --langs es
+```
+
+Make it a git repo, because the plans, the storyboard and `series.md` live there. The mod hooks in `Storyboard` stay empty. Other mods with decoration blocks or creatures go in as `modImplementation` dependencies in its `build.gradle`.
+
 ## The mod has no Fabric 1.20.1 version
 
 Say so and stop. Options to offer: port the engine (see the end of pitfalls.md), or write only the script and the thumbnail texts.

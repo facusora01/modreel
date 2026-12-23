@@ -4,7 +4,7 @@
 
 One frame, one face, one question.
 
-- Use the **culprit's stare**, looking into the lens, with the evidence visible. Not a landscape, not the logo.
+- Use the strongest face of the video in its feeling: the culprit's stare for a comedy, the hero from below for an epic, one lit face in the dark for horror. Not the logo, and a landscape only if the place is the story.
 - Text: 2 to 5 words that make the viewer ask something. `WHO LET HIM IN?` beats the name of the mod. Never repeat the video's title.
 - The face on one side, the text on the other. The text never covers the face. Keep the bottom right corner empty: YouTube puts the length there.
 - Mod name small, below the text.
@@ -24,10 +24,18 @@ Make two or three options and show them in one image. YouTube asks for a verifie
 Write one file per language: title, description, tags.
 
 - **Title**, under 100 characters, the important part in the first 60: `MyMod: the promise | Minecraft mod (Forge, NeoForge, Fabric)`. Only name loaders that have a published file.
-- **Description**: the promise in two sentences, with one joke. Then *How to play* in 4 or 5 lines, so that the video is the tutorial. Then download links, versions and where to install it, source code, shader and music credits.
+- **Description**: the promise in two sentences, in the tone of the video. Then *How to play* in 4 or 5 lines, so that the video is the tutorial. Then download links, versions and where to install it, source code, shader and music credits.
 - **Tags**: one `minecraft mod <version>` for every Minecraft version with a published file, because people search by version. Then the mod's name, two or three topic phrases and the loaders. Read the versions from the mod page, not from memory. The limit is 500 characters, and a tag with spaces counts two more.
 - Say what was changed for the film, in one line.
 - Check every link. A project under review on Modrinth gives a 404 to everyone else.
+
+## Reel texts
+
+One file per language: a caption of one or two lines that starts with the hook, then the name of the mod or series and where to find it, then 3 to 5 hashtags (`#minecraft`, `#minecraftmods`, the topic). For Shorts, add a title under 60 characters. Links in captions do not open on TikTok or Instagram, so write "link in bio" only if the user has one there.
+
+## Episode texts
+
+Title: `Series name | E01: episode title`. Description: one or two sentences of plot with no spoilers, the link to the previous and the next episode, then shader and music credits. No *How to play*, unless the series is about a mod.
 
 ## Mod pages
 

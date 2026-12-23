@@ -31,7 +31,7 @@ import org.lwjgl.opengl.GL11;
 
 /** Reads each finished frame, pipes it to ffmpeg (or saves stills) and keeps the sound log of the take. */
 public final class Recorder {
-    private static final File OUT = new File("film");
+    private static final File OUT = new File(Film.VERTICAL ? "film-vertical" : "film");
 
     private static boolean active;
     private static boolean finished;
@@ -64,8 +64,11 @@ public final class Recorder {
         w = t.width;
         h = t.height;
         Film.LOG.info("capture buffer {}x{}", w, h);
-        ow = draft ? 960 : 1920;
-        oh = draft ? 540 : 1080;
+        ow = draft ? Film.W / 2 : Film.W;
+        oh = draft ? Film.H / 2 : Film.H;
+        if (Film.VERTICAL && w * oh != h * ow) {
+            throw new IOException("captured " + w + "x" + h + ", wanted " + Film.W + "x" + Film.H);
+        }
         name = shot.name;
         total = shot.frames();
         stills = stillFrames;

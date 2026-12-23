@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "story",
+  "version": "1.0.0",
+  "name": "Story",
+  "environment": "*",
+  "depends": { "minecraft": "~1.20.1", "fabric-api": "*" }
+}

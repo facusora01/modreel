@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Film shots in the game, then make a contact sheet of each.
-//   node film.mjs --project <repo root> <shot,shot|all> [--draft] [--module fabric]
+//   node film.mjs --project <repo root> <shot,shot|all> [--draft] [--vertical] [--module fabric]
 // Takes land in <root>/run-film/film/<shot>.mp4, sheets next to them (<shot>.sheet.png), the full log in run-film/film.log.
+// With --vertical (1080x1920) they land in run-film/film-vertical instead, so they never overwrite the horizontal ones.
 process.noDeprecation = true; // spawning gradlew.bat needs a shell on Windows
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,12 +18,12 @@ export const keep = (line) => RELEVANT.test(line) && !HARMLESS.test(line);
 
 async function main() {
   const { o, rest } = parseArgs(process.argv.slice(2), ['project', 'module']);
-  if (!o.project || !rest[0]) throw new Error('usage: node film.mjs --project <repo root> <shot,shot|all> [--draft] [--module fabric]');
+  if (!o.project || !rest[0]) throw new Error('usage: node film.mjs --project <repo root> <shot,shot|all> [--draft] [--vertical] [--module fabric]');
   const d = detect(o.project, o.module), win = process.platform === 'win32';
   const gw = path.join(d.root, win ? 'gradlew.bat' : 'gradlew');
   if (!fs.existsSync(gw)) throw new Error('no gradle wrapper at ' + gw);
-  const takes = path.join(d.root, 'run-film/film'), t0 = Date.now() - 1000;
-  const args = [d.task, '--console=plain', ...(rest[0] === 'all' ? [] : [`-Pshots=${rest[0]}`]), ...(o.draft ? ['-Pdraft'] : [])];
+  const takes = path.join(d.root, o.vertical ? 'run-film/film-vertical' : 'run-film/film'), t0 = Date.now() - 1000;
+  const args = [d.task, '--console=plain', ...(rest[0] === 'all' ? [] : [`-Pshots=${rest[0]}`]), ...(o.draft ? ['-Pdraft'] : []), ...(o.vertical ? ['-Pvertical'] : [])];
   fs.mkdirSync(path.join(d.root, 'run-film'), { recursive: true });
   const log = fs.createWriteStream(path.join(d.root, 'run-film/film.log'));
   console.log(`gradle ${args.join(' ')} (JDK ${findJdk17()})`);

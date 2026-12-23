@@ -1,5 +1,7 @@
 // Trailer music: public domain tunes ("Old MacDonald", Grieg's "Hall of the
-// Mountain King") arranged for the game's own note block samples.
+// Mountain King", Satie's Gymnopedie No. 1 (1888), Beethoven's "Moonlight"
+// Sonata 1st movement (1801) and "Ode to Joy" (1824)) arranged for the game's
+// own note block samples.
 // tune(name, opts) -> { events:[{t,inst,m,v,cut?,voice}], length }  (t in seconds, v 0..1)
 
 // inst -> [sound file, midi of the sample at pitch 1.0]; null base = unpitched
@@ -36,11 +38,11 @@ export function seq(str, b0 = 0) {
 const rng = (s) => () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
 
 // collects events; humanises timing (+-6 ms) and velocity (+-8%), beat-1 accents
-function builder(T, seed) {
+function builder(T, seed, bpb = 4) {
   const r = rng(seed), ev = [];
   const add = (voice, inst, notes, v, o = {}) => {
     for (const n of notes) {
-      const b = n.b, acc = [1, .86, .94, .86][Math.floor(b) % 4] * (b % 1 ? .9 : 1);
+      const b = n.b, acc = (bpb === 3 ? [1, .82, .82] : [1, .86, .94, .86])[Math.floor(b) % bpb] * (b % 1 ? .9 : 1);
       const vv = (typeof v === 'function' ? v(b) : v) * acc * (1 + (r() - .5) * .16);
       ev.push({ t: Math.max(0, T(b) + (r() - .5) * .012 + (o.lay || 0)), b, inst, m: n.m + (o.tr || 0),
         v: Math.min(1, vv), cut: o.cut ? o.cut : undefined, voice });
@@ -123,8 +125,55 @@ function end() {
   return { events: ev, length: T(16) + .8 };
 }
 
+// 3/4, 12 bars: 4 intro + 8 of melody
+function calm() {
+  const bpm = 72, T = (b) => b * 60 / bpm, { ev, add } = builder(T, 1888, 3);
+  const mel = seq('r:1 F#5:1 A5:1 | G5:1 F#5:1 C#5:1 | B4:1 C#5:1 D5:1 | A4:3 | F#4:3 | r:3 | r:3 | r:3', 12);
+  add('melody', 'flute', mel, .5);
+  add('mel2', 'harp', mel, .22);
+  for (let b = 0; b < 36; b += 3) {
+    const g = b % 6 === 0;
+    add('bass', 'bass', seq(g ? 'G2:3' : 'D2:3', b), .45);
+    add('chick', 'guitar', seq(g ? 'B3+D4+F#4:2' : 'A3+C#4+F#4:2', b + 1), .35);
+  }
+  return { events: ev, length: T(36) };
+}
+
+// 4 bars of triplets played twice, a line on top the second time
+function sad() {
+  const bpm = 54, T = (b) => b * 60 / bpm, { ev, add } = builder(T, 1801);
+  const a = 'G#3 C#4 E4', c = 'A3 C#4 E4', d = 'A3 D4 F#4';
+  // one entry per beat
+  const beats = [a, a, a, a, a, a, a, a, c, c, d, d, 'G#3 C4 F#4', a, 'G#3 C#4 D#4', 'F#3 C4 D#4'];
+  const arp = [...beats, ...beats].flatMap((g, i) => g.split(' ').map((n, j) => ({ b: i + j / 3, m: midi(n), d: 1 / 3 })));
+  add('arp', 'harp', arp, .35);
+  for (const o of [0, 16]) add('bass', 'bass', seq('C#2:4 | B1:4 | A1:2 F#1:2 | G#1:4', o), .5);
+  add('melody', 'iron', seq('r:3 G#4:.75 G#4:.25 | G#4:3 G#4:.75 G#4:.25 | A4:2 F#4:2 | G#4:4', 16), .3);
+  return { events: ev, length: T(32) };
+}
+
+// 16 bars: quiet first pass, full second pass
+function epic() {
+  const bpm = 100, T = (b) => b * 60 / bpm, { ev, add } = builder(T, 1824);
+  const two = 'F#4:1 F#4:1 G4:1 A4:1 | A4:1 G4:1 F#4:1 E4:1 | ', run = 'D4:1 D4:1 E4:1 F#4:1 | ';
+  const theme = two + run + 'F#4:1.5 E4:.5 E4:2 | ' + two + run + 'E4:1.5 D4:.5 D4:2';
+  const mel = [...seq(theme, 0), ...seq(theme, 32)], full = mel.filter((n) => n.b >= 32);
+  const vel = (lo, hi) => (b) => lo + (hi - lo) * b / 64;
+  add('melody', 'harp', mel, vel(.3, .85));
+  add('mel2', 'pling', full, vel(.1, .55), { tr: 12 });
+  add('mel3', 'flute', full, vel(.1, .6), { tr: 12 });
+  add('mel4', 'bell', full, vel(.05, .35), { tr: 24 });
+  for (let b = 0; b < 64; b += 2) {
+    const bar = Math.floor(b / 4) % 8, root = [{ b, m: midi(bar === 3 || bar === 7 && b % 4 === 0 ? 'A1' : 'D2') }];
+    if (b < 32) add('bass', 'didg', root, vel(.2, .35));
+    else add('bass', 'bass', root, vel(.4, .9));
+  }
+  for (let b = 32; b < 64; b++) add('perc', b % 2 ? 'snare' : 'bd', [{ b, m: 0 }], b % 2 ? vel(.1, .5) : vel(.2, .75));
+  return { events: ev, length: T(64) };
+}
+
 export function tune(name, opts) {
-  const t = { farm, sneak, end }[name];
+  const t = { farm, sneak, end, calm, sad, epic }[name];
   if (!t) throw new Error('unknown tune ' + name);
   const r = t(opts);
   r.events.sort((a, b) => a.t - b.t);

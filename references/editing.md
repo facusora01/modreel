@@ -33,7 +33,7 @@ node <skill>/scripts/post.mjs --project <root> --edit tools/film/<name>.json   a
 node <skill>/scripts/post.mjs --project <root> --gif <shot> <in> <out> name.gif
 ```
 
-Finished files go to `<root>/output`, previews and single scores to `<root>/output/preview`. Everything else stays in `run-film`.
+A GIF runs at 33 fps and shrinks until it is under 2 MB. Keep it to 2 or 3 s. Finished files go to `<root>/output`, previews and single scores to `<root>/output/preview`. Everything else stays in `run-film`.
 
 ## Rhythm
 
@@ -65,6 +65,7 @@ Voices go on the captions: [voices.md](voices.md). Color and black bars: [look.m
 
 - The game's own sounds come from the sound log, with position and distance. They sell the reality, so keep them louder than the music.
 - `"levels": {"entity.lightning_bolt": 0.3, "weather.rain": 1.5}` turns single sounds down or up, by the start of the event name in the sound log. Turn thunder down: it is so loud that the rest of the video sounds silent. `mute` takes sounds away.
+- Slow motion: `speed` 0.5 at the lowest, or it shows fewer than 30 pictures per second. The render refuses less.
 - `speed` clips drop their sounds. That is right: a fast herd is noise.
 - Music is composed for the video, comes from a file of the user, or is left out: [music.md](music.md).
 - Final loudness near -15 LUFS. The script does it.

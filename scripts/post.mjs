@@ -37,7 +37,7 @@ import { fontFor, paint, rgba, typeOf } from './type.mjs';
 let ROOT = process.cwd(); // the mod repo; main() sets it from --project
 export const setProject = (p) => { ROOT = path.resolve(p); };
 let W = 1920, H = 1080; // main() sets both from edit.format
-const FPS = 60, SR = 48000;
+const FPS = 60, MIN_FPS = 30, SR = 48000;
 const ACCENT = [255, 215, 94], WHITE = [255, 255, 255];
 
 // ---------- pure logic (covered by --selftest) ----------
@@ -110,6 +110,7 @@ export function voiceWarnings(list, total) {
 export function timeline(edit, fps = FPS) {
   let start = 0;
   const clips = edit.clips.map((c, i) => {
+    if (c.speed && c.speed * FPS < MIN_FPS) throw new Error(`clip ${c.shot}: speed ${c.speed} shows fewer than ${MIN_FPS} pictures per second, use ${MIN_FPS / FPS} or more`);
     const speed = c.speed || 1, frames = Math.max(1, Math.round((c.out - c.in) / speed * fps));
     let tr = c.transition || (c.fade > 0 ? { type: 'fade', d: c.fade } : null);
     if (i === 0 || !tr || !(tr.d > 0)) tr = null;
@@ -741,12 +742,12 @@ function makeGif(takes, out, shot, a, b, name) {
   const src = path.join(takes, shot + '.mp4');
   mkdir(out);
   const f = path.join(out, name || `${shot}.gif`), pal = path.join(out, '.pal.png');
-  for (const [w, fps] of [[640, 20], [560, 15], [480, 15], [400, 12], [320, 10]]) {
-    const v = `fps=${fps},scale=${w}:-1:flags=lanczos`;
+  for (const w of [640, 560, 480, 400, 320, 240]) { // smaller, never choppier
+    const v = `fps=100/3,scale=${w}:-1:flags=lanczos`;
     ff(['-ss', String(a), '-t', String(b - a), '-i', src, '-vf', `${v},palettegen=max_colors=128:stats_mode=diff`, pal]);
     ff(['-ss', String(a), '-t', String(b - a), '-i', src, '-i', pal, '-lavfi', `${v}[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle`, '-loop', '0', f]);
     const sz = fs.statSync(f).size;
-    log(`gif ${w}px ${fps}fps ${(sz / 1048576).toFixed(2)} MB`);
+    log(`gif ${w}px 33fps ${(sz / 1048576).toFixed(2)} MB`);
     if (sz < 2 * 1048576 * .97) { fs.rmSync(pal); return f; }
   }
   throw new Error('gif still over 2 MB, shorten the range');
@@ -761,6 +762,8 @@ function selftest() {
   assert.equal(tl.clips[1].dur, 2);
   assert.equal(tl.clips[2].start, 3.5);
   assert.equal(tl.total, 4.5);
+  assert.equal(timeline({ clips: [{ shot: 'a', in: 0, out: 1, speed: .5 }] }).total, 2);
+  assert.throws(() => timeline({ clips: [{ shot: 'a', in: 0, out: 1, speed: .4 }] }), /fewer than 30/);
   assert.equal(mapTime(tl.clips[1], 2), 2.5);
   assert.equal(mapTime(tl.clips[1], 4), undefined);
   assert.equal(resolveTime('b', tl, false), 1.5);

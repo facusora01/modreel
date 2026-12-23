@@ -25,7 +25,7 @@ Symptom first. All of these happened.
 | Water does not look as the mod paints it | The shader draws its own water | Leave that feature out, or film it without shaders. Never describe what is not seen. |
 | `Unknown variable: BIOME_...` in the log | The shader pack mentions newer versions | Harmless |
 | The final mp4 does not open | It is still being written | Render to a temporary name. Never start a render while the user is watching the file. |
-| The video is too big to send | 1080p60 of grass is noisy: 200 MB for 2 minutes | Send a 720p30 copy at 1700k; keep the original for the upload |
+| The video is too big to send | 1080p60 of grass is noisy: 200 MB for 2 minutes | Send a 720p60 copy at 2500k; keep the original for the upload |
 
 ## How to look for problems
 

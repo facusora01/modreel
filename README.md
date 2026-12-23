@@ -171,7 +171,7 @@ Then, in your mod's repo:
 - Only Fabric and Minecraft 1.20.1 today. More versions, NeoForge and Forge are planned.
 - Claude cannot hear. It checks sound with numbers, and asks you to listen.
 - It does not make voices or images with AI.
-- The film studio is for development only. It is never part of your mod's jar.
+- It is a tool to create content, not a mod to play with. If you film a mod of yours, nothing of modreel goes into the file that players download.
 
 ## What is inside
 

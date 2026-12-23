@@ -1,0 +1,26 @@
+{
+  "loader": "fabric",
+  "mc": "1.21.8",
+  "java": 21,
+  "mods": [
+    {
+      "file": "sodium-fabric-0.7.2+mc1.21.8.jar",
+      "url": "https://cdn.modrinth.com/data/AANobbMI/versions/pJRT8Zxt/sodium-fabric-0.7.2%2Bmc1.21.8.jar",
+      "sha512": "bd52c2054801191f870fbca6ff3d97aca7bda7c15f0023142102b983ddd4b7454fe10f36cfbe5f7d05cd80c95b34e2a16bddf003508d0761dbb8a565c020865e"
+    },
+    {
+      "file": "iris-fabric-1.9.6+mc1.21.8.jar",
+      "url": "https://cdn.modrinth.com/data/YL57xq9U/versions/Rhzf61g1/iris-fabric-1.9.6%2Bmc1.21.8.jar",
+      "sha512": "7bbc094462fb05b008051632e944ce274ce9ad57bdcf9dd6608ed814b76e9ce530ea0ff66593ec5955899aaa46877e25e5a67dd46c4800f29419fd8c7fb531bb"
+    }
+  ],
+  "shaderpack": {
+    "file": "ComplementaryReimagined_r5.10.1.zip",
+    "url": "https://cdn.modrinth.com/data/HVnmMxH1/versions/fokAwHpM/ComplementaryReimagined_r5.10.1.zip",
+    "sha512": "0dd864b05e7682b7321111ffce667b7599bf61f8e99a53790a5fd6911cd16809e4b8f381b5d6b316e930e14eafafe1eb8b6e69a99c51459f931078edb224321e"
+  },
+  "notes": [
+    "started from fabric-1.21.5"
+  ],
+  "tested": true
+}

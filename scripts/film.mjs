@@ -40,11 +40,14 @@ export function detectInstalled(project, module) {
   } catch { return d; }
 }
 
+/** The Java that gradle says a build plugin needs, or 0: a new Loom wants a newer one than the game it builds. */
+export const needsJava = (line) => +(/requires at least JVM runtime version (\d+)/.exec(line)?.[1] || 0);
+
 /** Runs gradle in the mod's repo with the right Java. Every line goes to run-film/<logName> and to onLine. */
-export async function gradle(d, args, onLine, logName = 'film.log') {
+export async function gradle(d, args, onLine, logName = 'film.log', major = javaFor(d.mc)) {
   const win = process.platform === 'win32', gw = path.join(d.root, win ? 'gradlew.bat' : 'gradlew');
   if (!fs.existsSync(gw)) throw new Error('no gradle wrapper at ' + gw);
-  const jdk = findJdk(javaFor(d.mc));
+  const jdk = findJdk(major);
   fs.mkdirSync(path.join(d.root, 'run-film'), { recursive: true });
   const log = fs.createWriteStream(path.join(d.root, 'run-film', logName));
   console.log(`gradle ${args.join(' ')} (JDK ${jdk})`);
@@ -55,14 +58,18 @@ export async function gradle(d, args, onLine, logName = 'film.log') {
       log.write(b);
       const lines = (tail + b).split(/\r?\n/);
       tail = lines.pop();
-      lines.forEach(onLine);
+      for (const l of lines) {
+        needs = Math.max(needs, needsJava(l));
+        onLine(l);
+      }
     };
   };
+  let needs = 0;
   p.stdout.on('data', feed()); p.stderr.on('data', feed());
   const code = await new Promise((r) => p.on('close', r));
   log.end();
   console.log('exit code', code);
-  return code;
+  return code && needs > major ? gradle(d, args, onLine, logName, needs) : code;
 }
 
 async function main() {

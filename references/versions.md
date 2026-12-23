@@ -5,7 +5,8 @@ Plans, editing, music, captions and thumbnails work for every version. Only the 
 | Port | Shaders |
 |---|---|
 | Fabric 1.20.1 | Sodium, Iris |
-| Fabric 1.21.1 | Sodium, Iris |
+| Fabric 1.21.1, 1.21.3, 1.21.4, 1.21.8 | Sodium, Iris |
+| Fabric 1.21.5 | Sodium (a beta, there is no release), Iris |
 | NeoForge 1.21.1 | Sodium, Iris |
 | Forge 1.20.1 | Embeddium, Oculus. Lightning bolts look fainter than on Fabric |
 | Forge 1.21.1 | None: those mods do not exist for it, so it films with Minecraft's own light |
@@ -46,7 +47,10 @@ A fix that every version needs goes in `<skill>/studio/java`, not in a port. Aft
 | Skins | `getSkinTextureLocation` became `getSkin()` |
 | Ping packet, server tick time, `ServerPlayer` and its connection | Another package, nanoseconds, more constructor arguments |
 | `ResourceLocation`, `finalizeSpawn`, `createFreshLevel` | Other arguments |
-| Reading the finished frame | From 1.21.5 on Minecraft draws in another way: expect work in `Recorder` |
+| Hurting, spawning, held slot, toasts | `hurtServer`, `EntitySpawnReason`, `ClientboundSetHeldSlotPacket` and `ToastManager` in 1.21.2 |
+| Reading the finished frame | From 1.21.5 on the frame is a `GpuTexture`: `Recorder` reads it through its own framebuffer |
+| Mouse over a screen | Since 1.21.5 screens read `MouseHandler.getScaledXPos` and `getScaledYPos`: without a mixin there, no tooltips |
+| Saved entity data, sending packets | `ValueInput` and `ChannelFutureListener` by 1.21.8 |
 | Java | 17 up to 1.20.4, 21 up to 1.21.11, 25 from 26.1. The scripts look for it in `JAVA_HOME` and `~/.gradle/jdks` |
 
 | Symptom | Cause |

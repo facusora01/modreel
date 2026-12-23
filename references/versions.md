@@ -5,7 +5,7 @@ Plans, editing, music, captions and thumbnails work for every version. Only the 
 | Port | Shaders |
 |---|---|
 | Fabric 1.20.1 | Sodium, Iris |
-| Fabric 1.21.1 to 1.21.8, 1.21.10, 1.21.11 | Sodium, Iris. On 1.21.5 Sodium is a beta: there is no release |
+| Fabric 1.21.1 to 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2 | Sodium, Iris. On 1.21.5 Sodium is a beta: there is no release |
 | NeoForge 1.21.1 to 1.21.8, 1.21.10, 1.21.11 | Sodium, Iris. Betas on 1.21.2 (both) and 1.21.5 (Sodium) |
 | NeoForge 1.21, 1.21.9 | None: there is no Sodium and Iris pair for them |
 | Forge 1.20.1 | Embeddium, Oculus. Lightning bolts look fainter than on Fabric |
@@ -52,12 +52,14 @@ A fix that every version needs goes in `<skill>/studio/java`, not in a port. Aft
 | Mouse over a screen | Since 1.21.5 screens read `MouseHandler.getScaledXPos` and `getScaledYPos`: without a mixin there, no tooltips |
 | Packets on the client | Since 1.21.10 they wait in their own queue: `Clock` must run `packetProcessor().processQueuedPackets()`, or the shot fails with "lockstep timeout" |
 | Saved entity data, sending packets | `ValueInput` and `ChannelFutureListener` by 1.21.8 |
+| Mob types | Since 26.2 the constants are in `EntityTypes`, not in `EntityType`: storyboards too |
 | Java | 17 up to 1.20.4, 21 up to 1.21.11, 25 from 26.1. The scripts look for it in `JAVA_HOME` and `~/.gradle/jdks` |
 
 | Symptom | Cause |
 |---|---|
 | Stops with "no title screen after 3 minutes" | Another screen is open, and the message names it. Often a mod that failed to load |
 | An actor lying down is turned a quarter | The loader gives a bed direction when there is no bed: see `BedMixin` |
+| Blocks are missing at the start of a take, not every time | The take began before Sodium had drawn the changes: its "all drawn" answer only looks at its job queue. See `Drawn` in the 26.x ports |
 | "lockstep timeout" | The server tick or the ping marker never arrived: look at `PingMixin` and at how this version hands packets to the main thread |
 | NeoForge stops at the start with `ValidationGpuDevice cannot be cast` | Its debug layer for the graphics device, which Iris does not accept. `film.gradle` turns it off in `run-film/config/neoforge-client.toml` |
 | Every take is black, or there are no shaders | The shader mods did not load: look for them in the log |

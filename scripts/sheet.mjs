@@ -26,7 +26,7 @@ export function sheet(video, o = {}) {
   pages(Math.max(1, Math.ceil((to - from) * fps - 1e-6))).forEach((n, i) => {
     const f = i ? out.replace(/(\.[^.]+)$/, `-${i + 1}$1`) : out, t0 = from + (i * PAGE) / fps;
     const r = spawnSync('ffmpeg', ['-hide_banner', '-v', 'error', '-y', '-ss', String(t0), '-t', String(n / fps), '-i', video,
-      '-vf', `fps=${fps},scale=480:-1:flags=lanczos,tile=${Math.min(cols, n)}x${Math.ceil(n / cols)}:padding=4:margin=4:color=black`,
+      '-vf', `fps=${fps},scale=480:480:force_original_aspect_ratio=decrease:flags=lanczos,tile=${Math.min(cols, n)}x${Math.ceil(n / cols)}:padding=4:margin=4:color=black`,
       '-frames:v', '1', '-update', '1', f], { encoding: 'utf8' });
     if (r.status !== 0) throw new Error('ffmpeg failed: ' + r.stderr.slice(-500));
     files.push(f);

@@ -2,6 +2,8 @@
 // Film post-production: takes (mp4 + sounds.json) + edit.json -> trailer mp4 per language.
 // Only node stdlib + ffmpeg. --project is the mod repo (default: the current directory); takes are read from
 // <project>/run-film/film, the cut from <project>/tools/film/edit.json, results go to <project>/run-film/film/out.
+// "format": "vertical" in the edit renders 1080x1920 and reads takes from <project>/run-film/film-vertical
+// (for --gif, pass --vertical to get that takes dir).
 //   node post.mjs [--project dir] [--takes dir] [--out dir] [--edit file] [--lang en] [--preview]
 //        [--audio-only] [--nvenc] [--assets dir] [--jar file] [--notes tune]
 //   node post.mjs --gif <shot> <in> <out> [name]
@@ -18,7 +20,8 @@ import { readProps } from './lib.mjs';
 
 let ROOT = process.cwd(); // the mod repo; main() sets it from --project
 export const setProject = (p) => { ROOT = path.resolve(p); };
-const W = 1920, H = 1080, FPS = 60, SR = 48000;
+let W = 1920, H = 1080; // main() sets both from edit.format
+const FPS = 60, SR = 48000;
 const ACCENT = [255, 215, 94], WHITE = [255, 255, 255];
 
 // ---------- pure logic (covered by --selftest) ----------
@@ -27,6 +30,12 @@ export const panGains = (pan) => {
   const a = (Math.max(-1, Math.min(1, pan || 0)) + 1) * Math.PI / 4;
   return [Math.min(1.15, Math.SQRT2 * Math.cos(a)), Math.min(1.15, Math.SQRT2 * Math.sin(a))];
 };
+
+export function frameSize(format) {
+  if (format === undefined || format === 'horizontal') return { W: 1920, H: 1080 };
+  if (format === 'vertical') return { W: 1080, H: 1920 };
+  throw new Error(`bad format "${format}", use "horizontal" or "vertical"`);
+}
 
 // clips -> frame-exact timeline. transition on clip i = how it enters from clip i-1 (overlap)
 export function timeline(edit, fps = FPS) {
@@ -86,6 +95,13 @@ export function wrap(chars, maxW, adv) {
   flush();
   for (const l of lines) while (l.length && l[l.length - 1].ch === ' ') l.pop();
   return lines;
+}
+
+// largest scale <= `scale` (floor 2) whose wrapped lines fit maxW screen px: wrap() cannot break a long word
+export function fitScale(chars, maxW, scale, adv) {
+  const width = (l) => l.reduce((a, c) => a + adv(c.ch), 0);
+  while (scale > 2 && wrap(chars, Math.floor(maxW / scale), adv).some((l) => width(l) > Math.floor(maxW / scale))) scale--;
+  return scale;
 }
 
 // ---------- small utils ----------
@@ -277,8 +293,8 @@ export function textCv(lines, font, o) {
   return cv;
 }
 function block(text, font, scale, o) {
-  const maxPx = Math.floor(Math.min(1600, W * .9) / scale);
-  return upscale(textCv(wrap(parseMarkup(text), maxPx, advOf(font)), font, o), scale);
+  const chars = parseMarkup(text), maxW = Math.min(1600, W * .9), s = fitScale(chars, maxW, scale, advOf(font));
+  return upscale(textCv(wrap(chars, Math.floor(maxW / s), advOf(font)), font, o), s);
 }
 function stack(blocks, gap) {
   const w = Math.max(...blocks.map((b) => b.w)), cv = newCv(w, blocks.reduce((a, b) => a + b.h, 0) + gap * (blocks.length - 1));
@@ -466,7 +482,7 @@ function capFilter(cap, i, k, S, D, big) { // sprite input k -> overlay settings
     ov = `x='(W-w)/2':y='H*${cap.y ?? .4}-h/2'`;
   } else if (cap.style === 'lower') {
     const a = `clip((t-${S})/0.25,0,1)`, b = `clip((t-${S + D - .25})/0.25,0,1)`;
-    ov = `x='(W-w)/2':y='round(H*${cap.y ?? .95}-h+28*(1-${sm(a)})+14*${sm(b)})'`;
+    ov = `x='(W-w)/2':y='round(H*${cap.y ?? (H > W ? .78 : .95)}-h+28*(1-${sm(a)})+14*${sm(b)})'`;
   } else ov = `x='(W-w)/2':y='H*${cap.y ?? .5}-h/2'`;
   f += `,fade=t=in:st=0:d=${fade}:alpha=1,fade=t=out:st=${D - fade}:d=${fade}:alpha=1,setpts=PTS+${S}/TB[s${i}]`;
   return { f, ov };
@@ -515,7 +531,7 @@ function renderVideo(edit, tl, audio, o) {
       g.push(f, `[${c}][s${L}${i}]overlay=${ov}:enable='between(t,${cap.S},${cap.S + cap.D})':eof_action=pass[o${L}${i}]`);
       c = `o${L}${i}`;
     });
-    g.push(`[${c}]${o.preview ? 'scale=1280:720:flags=bilinear,' : ''}format=yuv420p[out${li}]`);
+    g.push(`[${c}]${o.preview ? `scale=${H > W ? '720:1280' : '1280:720'}:flags=bilinear,` : ''}format=yuv420p[out${li}]`);
   });
   const gf = path.join(o.work, 'graph.txt');
   fs.writeFileSync(gf, g.join(';\n'));
@@ -573,6 +589,22 @@ function selftest() {
   const [l, r] = panGains(-1); assert.ok(l > 1 && r < 1e-9);
   const t = tune('sneak', { reps: 1 }).events.filter((e) => e.voice === 'melody').map((e) => noteName(e.m)).join(' ');
   assert.equal(t, 'B3 C#4 D4 E4 F#4 D4 F#4 F4 C#4 F4 E4 C4 E4 B3 C#4 D4 E4 F#4 D4 F#4 B4 A4 F#4 D4 F#4 A4');
+  for (const [name, head] of Object.entries({ calm: 'F#5 A5 G5 F#5 C#5', sad: '', epic: 'F#4 F#4 G4 A4' })) {
+    const { events, length } = tune(name);
+    assert.ok(length > 0);
+    for (const e of events) {
+      const base = INST[e.inst][1];
+      assert.ok(e.t >= 0 && e.t < length, `${name} t ${e.t}`);
+      assert.ok(base == null || Math.abs(e.m - base) <= 24, `${name} ${e.inst} ${noteName(e.m)}`);
+    }
+    assert.ok(events.filter((e) => e.voice === 'melody').map((e) => noteName(e.m)).join(' ').startsWith(head), name);
+  }
+  assert.deepEqual(frameSize(), { W: 1920, H: 1080 });
+  assert.deepEqual(frameSize('vertical'), { W: 1080, H: 1920 });
+  assert.throws(() => frameSize('square'), /square.*horizontal.*vertical/);
+  assert.equal(fitScale(parseMarkup('uno dos'), 600, 10, adv), 10);
+  const s = fitScale(parseMarkup('abcdefghij'), 300, 10, adv);
+  assert.ok(s < 10 && 60 * s <= 300);
   console.log('selftest ok');
 }
 
@@ -592,9 +624,11 @@ function main() {
     return;
   }
   ROOT = path.resolve(opt.project || process.cwd());
-  const takes = path.resolve(opt.takes || path.join(ROOT, 'run-film/film')), out = path.resolve(opt.out || path.join(takes, 'out'));
+  const edit = opt.gif ? null : readJson(opt.edit || path.join(ROOT, 'tools/film/edit.json'));
+  if (edit) ({ W, H } = frameSize(edit.format));
+  const vertical = edit ? edit.format === 'vertical' : opt.vertical;
+  const takes = path.resolve(opt.takes || path.join(ROOT, vertical ? 'run-film/film-vertical' : 'run-film/film')), out = path.resolve(opt.out || path.join(takes, 'out'));
   if (opt.gif) return log('wrote', makeGif(takes, out, opt.gif[0], +opt.gif[1], +opt.gif[2], opt.gifName));
-  const edit = readJson(opt.edit || path.join(ROOT, 'tools/film/edit.json'));
   const langs = opt.lang ? [opt.lang] : edit.langs || ['en'];
   const work = path.join(out, '.work');
   mkdir(work);

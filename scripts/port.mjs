@@ -11,9 +11,9 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { detect, javaFor, parseArgs } from './lib.mjs';
+import { javaFor, parseArgs } from './lib.mjs';
 import { copyEngine, engineFiles, filesUnder, git, lf, PORTS, putEngine, stageEngine, STUDIO, target, tmpDir, wire } from './setup.mjs';
-import { gradle, installedPort, keep } from './film.mjs';
+import { detectInstalled, gradle, installedPort, keep } from './film.mjs';
 import { duration, sheet } from './sheet.mjs';
 import { watch } from './takes.mjs';
 
@@ -42,7 +42,7 @@ const LOOK = {
   check_walk: ['green face, magenta body (the custom skin)', 'the actor goes round the stone wall, then turns to the camera', 'the pig walks', 'the camera moves and zooms in', 'the shader is on (soft shadows, sky)'],
   check_hud: ['name tag over the actor', 'hotbar with pickaxe, bread and torches, xp level 7, armor, effect icon', 'hearts and food go down', 'no crosshair, no block outline, no hand', 'no cow anywhere (it is invisible)', 'the door opens', 'the actor turns to the sheep with red dye and it turns red', 'no recipe or advancement pop-up'],
   check_menu: ['the chest screen with apples, a sword and gold', 'a tooltip on the apple, then on the sword'],
-  check_night: ['night, rain and lightning', 'one sits on the slab, one lies on the ground, one sleeps in the bed, one crawls', 'no black frames'],
+  check_night: ['night, rain and lightning', 'one sits on the slab, one lies on its back with its feet towards the camera, one sleeps in the bed, one crawls', 'no black frames'],
 };
 
 const num = (mc) => mc.split('.').reduce((n, x, i) => n + (parseInt(x, 10) || 0) * 1000 ** (2 - i), 0);
@@ -140,12 +140,15 @@ async function start(project, o) {
   wire(d, port, o);
   console.log('mods   ', port.mods.map((m) => m.file).join(', ') || 'none');
   console.log('shaders', port.shaderpack?.file || 'none');
+  // another loader's port of this very version has the changes Minecraft itself asks for
+  const twin = ports.find((p) => p.mc === d.mc && p.key !== near?.key);
+  if (twin) console.log('see     what Minecraft', d.mc, 'changed:', twin.patch);
   if (s.rejected.length) console.log(`hunks of ${near.key} that did not apply, fix them by hand and delete the files:\n  ${s.rejected.map((f) => path.join(filmDir(d), f)).join('\n  ')}`);
   console.log('next    node port.mjs check --project', project);
 }
 
 async function check(project, o) {
-  const d = target(project, o.module);
+  const d = target(project, detectInstalled(project, o.module).module);
   installedPort(d);
   const lines = [];
   const code = await gradle(d, [d.task.replace('runFilm', 'compileFilmJava'), '--console=plain'], (l) => lines.push(l), 'check.log');
@@ -196,7 +199,7 @@ function inspect(video) {
 }
 
 async function test(project, o) {
-  const d = target(project, o.module), port = installedPort(d), film = filmDir(d);
+  const d = target(project, detectInstalled(project, o.module).module), port = installedPort(d), film = filmDir(d);
   const names = [...fs.readFileSync(path.join(film, 'java/modreel/studio/Check.java'), 'utf8').matchAll(/new Shot\("(\w+)"/g)].map((m) => m[1]);
   const takes = path.join(d.root, 'run-film/film'), hash = engineHash(film, port);
   fs.rmSync(testFile(d), { force: true });
@@ -316,7 +319,7 @@ function selftest() {
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { o, rest } = parseArgs(process.argv.slice(2), ['project', 'module']);
-  const run = { start, check, test, save: (p, x) => console.log('saved  ', save(detect(p, x.module))) }[rest[0]];
+  const run = { start, check, test, save: (p, x) => console.log('saved  ', save(detectInstalled(p, x.module))) }[rest[0]];
   (async () => {
     if (o.selftest) return selftest();
     if (!run || !o.project) throw new Error('usage: node port.mjs start|check|test|save --project <repo root> [--module m] [--draft]');

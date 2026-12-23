@@ -1,0 +1,53 @@
+diff --git a/java/modreel/studio/Loader.java b/java/modreel/studio/Loader.java
+index f24f4fb..fdfdcfb 100644
+--- a/java/modreel/studio/Loader.java
++++ b/java/modreel/studio/Loader.java
+@@ -1,6 +1,5 @@
+ package modreel.studio;
+ 
+-import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+ import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.world.InteractionHand;
+ import net.minecraft.world.InteractionResult;
+@@ -11,9 +10,8 @@ final class Loader {
+     private Loader() {
+     }
+ 
+-    /** A right-click on an entity: Fabric mods hear it from the network handler, so it is called here too. */
++    /** A right-click on an entity: Forge and NeoForge mods hear it from inside interactOn. */
+     static InteractionResult useEntity(ServerPlayer player, Entity e, InteractionHand hand) {
+-        InteractionResult r = UseEntityCallback.EVENT.invoker().interact(player, player.serverLevel(), hand, e, null);
+-        return r == InteractionResult.PASS ? player.interactOn(e, hand) : r;
++        return player.interactOn(e, hand);
+     }
+ }
+diff --git a/java/modreel/studio/mixin/GuiMixin.java b/java/modreel/studio/mixin/GuiMixin.java
+index 8ab8d5e..e7b05da 100644
+--- a/java/modreel/studio/mixin/GuiMixin.java
++++ b/java/modreel/studio/mixin/GuiMixin.java
+@@ -5,13 +5,15 @@ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.gui.Gui;
+ import net.minecraft.client.gui.GuiGraphics;
+ import net.minecraft.world.level.GameType;
++import net.minecraftforge.client.gui.overlay.ForgeGui;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Unique;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ 
+-@Mixin(Gui.class)
++// Forge draws the HUD in ForgeGui.render, which does not call Gui.render; the crosshair is still Gui's
++@Mixin({Gui.class, ForgeGui.class})
+ abstract class GuiMixin {
+     @Unique
+     private GameType film$mode;
+@@ -35,7 +37,7 @@ abstract class GuiMixin {
+         film$mode = null;
+     }
+ 
+-    @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
++    @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true, require = 0)
+     private void film$noCrosshair(GuiGraphics graphics, CallbackInfo ci) {
+         if (Director.hud()) ci.cancel();
+     }

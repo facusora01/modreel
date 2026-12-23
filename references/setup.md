@@ -1,25 +1,27 @@
 # Setup
 
-Needs: Node 18 or newer, ffmpeg 7 or newer on the path, JDK 17, a Fabric module for Minecraft 1.20.1 in the mod's repo, and a graphics card that runs shaders. It opens a real game window while filming.
+Needs: Node 18 or newer, ffmpeg 7 or newer on the path, the JDK of the Minecraft version (17, 21 or 25), a mod on Fabric, NeoForge or Forge, and a graphics card that runs shaders. It opens a real game window while filming.
 
 ```
 node <skill>/scripts/setup.mjs --project <repo root> --langs en,es
 node <skill>/scripts/film.mjs --project <repo root> all --draft
 ```
 
+`setup` finds the loader and the version, and installs the engine for them. If it says that there is no port, make it: [versions.md](versions.md).
+
 `setup` is safe to run again: it refreshes the engine and never touches the storyboard or the edit. It adds:
 
 - `src/film/java/modreel/studio`: the engine. Do not edit it there, edit it in this skill and run setup again.
-- `src/film/java/<mod package>/film/Storyboard.java`: the mod's shots. Yours. The package is the one of the mod's Fabric entry point.
+- `src/film/java/<mod package>/film/Storyboard.java`: the mod's shots. Yours. The package is the one of the mod's main class.
 - `tools/film/edit.json`: the edit. Yours.
-- `tools/film/film.gradle`: the `film` source set and the `runFilm` task. Two lines at the end of the Fabric module's `build.gradle` apply it. No published jar contains any of it: check that once with `unzip -l`.
+- `tools/film/film.gradle`: the `film` source set and the `runFilm` task. Two lines at the end of the module's `build.gradle` apply it. No published jar contains any of it: check that once with `unzip -l`.
 - `run-film/` and `output/` in `.gitignore`. `run-film` holds the world, the shaders and the takes; `output` holds only what is finished: videos, GIFs and thumbnails, with the previews apart in `output/preview`.
 
-Both layouts work: a mod with `src/main` at the root, and a multi-loader repo with a `fabric/` module (`--module` picks another name). `build.gradle.kts` is not supported.
+Both layouts work: a mod with `src/main` at the root, and a multi-loader repo with `fabric/`, `neoforge/` or `forge/` modules. It takes them in that order; `--module` picks one. A repo holds the studio for one module at a time: to change, run setup with the other. The build plugin must be Fabric Loom, ModDevGradle (also its legacyforge plugin) or ForgeGradle 6. `build.gradle.kts` is not supported.
 
 `film.mjs` leaves each take in `run-film/film/<shot>.mp4`, its contact sheet in `<shot>.sheet.png`, and the full log in `run-film/film.log`. Read the log when a take is missing. `<shot>.take.json` records which source the take was made from: `all` compares it to skip the takes that are still good.
 
-The first run downloads Sodium, Iris and Complementary Reimagined from Modrinth into `run-film`. They are not redistributed.
+The first run downloads the shader mods of that version (Sodium and Iris, or Embeddium and Oculus) and Complementary Reimagined from Modrinth into `run-film`. They are not redistributed.
 
 **The user's files go in `input/`**: `skins`, `voices`, `music`, `sounds` and `fonts`, which setup creates. The edit names them from there, as in `voices/ana-01.wav`. Look in that folder before you write a plan, and use what is there. Tell the user to leave their files there, never in `tools/film`. If the mod's repo is public, warn them that Git commits the folder.
 
@@ -41,11 +43,9 @@ cp -r <skill>/studio/blank <new folder>
 node <skill>/scripts/setup.mjs --project <new folder> --langs es
 ```
 
+It is Fabric 1.20.1. For 1.21.1, before setup, write in its `gradle.properties` `minecraft_version=1.21.1`, `java_version=21` and `fabric_version=0.116.19+1.21.1`, and the version in `fabric.mod.json`. Use it only when the story needs blocks or mobs of that version.
+
 Make it a git repo, because the plans, the storyboard and `series.md` live there. The mod hooks in `Storyboard` stay empty. Other mods with decoration blocks or creatures go in as `modImplementation` dependencies in its `build.gradle`.
-
-## The mod has no Fabric 1.20.1 version
-
-Say so and stop. Options to offer: port the engine (see the end of pitfalls.md), or write only the script and the thumbnail texts.
 
 ## Git
 

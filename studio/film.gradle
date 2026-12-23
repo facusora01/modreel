@@ -56,8 +56,9 @@ def fetch = { Map d, File to ->
     if (!tmp.renameTo(to)) throw new GradleException("modreel: cannot write ${to}")
 }
 // Forge up to 1.20.4 ships its mods with SRG names: in a dev run they must be remapped, not dropped in mods/
-def srg = kind == 'net.neoforged.moddev.legacyforge'
-        || (kind == 'net.minecraftforge.gradle' && (port.mc ==~ /1\.(1\d|20(\.[1-4])?)/))
+// (tools/film/port.json is one per repo: another loader's module must not remap these)
+def srg = port.loader == 'forge' && (kind == 'net.neoforged.moddev.legacyforge'
+        || (kind == 'net.minecraftforge.gradle' && (port.mc ==~ /1\.(1\d|20(\.[1-4])?)/)))
 def plain = srg ? [] : port.mods
 
 // ---------- the loader ----------
@@ -105,6 +106,10 @@ if (kind == 'fabric-loom') {
             // the client run may set a name already: twice is an error
             args(*(game + (minecraft.runs.client.args.any { it.toString().startsWith('--username') } ? [] : user)))
             args '--mixin.config', 'modreel.mixins.json'
+            if (srg) { // the mixins of the shader mods name SRG members
+                property 'mixin.env.remapRefMap', 'true'
+                property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+            }
             mods {
                 maybeCreate(modreel.modId).source sourceSets.main
                 modreel_studio { source sourceSets.film }

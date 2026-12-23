@@ -64,7 +64,7 @@ Stop twice for the user, in every command: after the **plan** and after the **pr
 
 1. **Learn the material.** For a mod: its README, changelog, config and language file, then the code of the features you will show. List what a player can see on screen. Skip features that can only be explained. For a story: the premise, the characters, and what happened in earlier episodes.
 2. **Get the plan.** If the plan file says `Status: approved`, film that plan. Do not reopen its decisions; if one cannot be filmed, tell the user what you changed. If it says `Status: draft`, ask the user to approve it. If there is no file, write it as [plan](skills/plan/SKILL.md) describes, show it, and wait for approval.
-3. **Set up** if the repo has no `src/film` ([setup.md](references/setup.md)).
+3. **Set up** if the repo has no `src/film` ([setup.md](references/setup.md)). If the Minecraft version or the loader is new to the skill, adapt the engine first ([versions.md](references/versions.md)).
 4. **Build the set** and check it from the air. One set for the whole video if the story allows it.
 5. **Film drafts**, look at the sheets, fix, refilm only the shots that changed:
    `node <skill>/scripts/film.mjs --project <root> shot1,shot2 --draft`

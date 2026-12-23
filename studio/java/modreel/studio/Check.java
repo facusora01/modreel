@@ -18,6 +18,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.item.DyeColor;
@@ -38,6 +39,7 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 public final class Check implements Reel {
     private Actor skinned;
     private Mob ghost;
+    private Actor lying;
     private boolean sound;
     private boolean menu;
     private BlockPos door;
@@ -60,6 +62,7 @@ public final class Check implements Reel {
     private void set(Stage s) {
         skinned = null;
         ghost = null;
+        lying = null;
         sound = false;
         menu = false;
         s.flatten(-10, -10, 10, 8);
@@ -139,7 +142,7 @@ public final class Check implements Reel {
         for (int x = -6; x <= 6; x += 3) s.set(x, -1, -2, Blocks.SEA_LANTERN.defaultBlockState());
         s.set(-4, 0, 0, Blocks.SMOOTH_STONE_SLAB.defaultBlockState());
         s.actor("Sit", false, -3.5, 0.5, 0.5, 180).sit(0.5);
-        s.actor("Lie", true, -1.5, 0, 0.5, 180).lie();
+        lying = s.actor("Lie", true, -1.5, 0, 0.5, 180).lie();
         BlockState bed = Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH);
         s.set(1, 0, 0, bed);
         s.set(1, 0, 1, bed.setValue(BedBlock.PART, BedPart.HEAD));
@@ -174,6 +177,13 @@ public final class Check implements Reel {
         if (ghost != null) {
             Entity e = mc.level.getEntity(ghost.getId());
             if (e == null || !e.isInvisibleTo(mc.player)) return "the invisible cow shows";
+        }
+        if (lying != null) {
+            if (!(mc.level.getEntity(lying.getId()) instanceof LivingEntity e) || !e.hasPose(net.minecraft.world.entity.Pose.SLEEPING)) {
+                return "the actor does not lie down";
+            }
+            // the renderer turns the body by this when it is not null: without a bed the actor's own yaw must count
+            if (e.getBedOrientation() != null) return "the actor lying without a bed is turned (see BedMixin)";
         }
         if (menu && !(mc.screen instanceof ContainerScreen)) return "the chest menu is not open";
         return null;

@@ -163,15 +163,20 @@ export function readRecords(takes, shots) {
   return r;
 }
 
+// The studio's own lines: Fabric logs "(Film) msg", Forge and NeoForge "[mo.st.Film/]: msg"
+const FILM = String.raw`(?:\(Film\)|Film\/\]:)`;
+const SETUP = new RegExp(FILM + ' shot (.+): setup'), DONE = new RegExp(FILM + ' shot (.+): done');
+const BROKEN = new RegExp(String.raw`ERROR\] (?:\(Film\)|\[[\w.]*Film\/\]:)`);
+
 /** Feed it the game log line by line; `good(shot)` is called for each take that ended without an error. */
 export function watch(good) {
   let shot, encoded, failed;
   return (line) => {
     let m;
-    if ((m = /\(Film\) shot (.+): setup/.exec(line))) { shot = m[1]; encoded = failed = false; }
-    else if (/ERROR\] \(Film\)/.test(line)) failed = true;
+    if ((m = SETUP.exec(line))) { shot = m[1]; encoded = failed = false; }
+    else if (BROKEN.test(line)) failed = true;
     else if (/\.mp4 done, .*ffmpeg exit 0\b/.test(line)) encoded = true;
-    else if ((m = /\(Film\) shot (.+): done/.exec(line)) && m[1] === shot && encoded && !failed) good(shot);
+    else if ((m = DONE.exec(line)) && m[1] === shot && encoded && !failed) good(shot);
   };
 }
 
@@ -242,7 +247,13 @@ public final class Storyboard implements Reel {
       line(`[23:18:57] [Render thread/INFO] (Film) ${s}.mp4 done, 9 frames, ffmpeg exit ${exit}`);
       line(`[23:18:43] [Render thread/INFO] (Film) shot ${s}: done`);
     }
-    assert.deepEqual(got, ['a']);
+    for (const [s, error] of [['n', false], ['o', true]]) { // as Forge and NeoForge write them
+      line(`[23:18:43] [Render thread/INFO] [mo.st.Film/]: shot ${s}: setup`);
+      if (error) line(`[23:18:50] [Render thread/ERROR] [mo.st.Film/]: shot ${s}: FAILED in the take: x`);
+      line(`[23:18:57] [Render thread/INFO] [mo.st.Film/]: ${s}.mp4 done, 9 frames, ffmpeg exit 0`);
+      line(`[23:18:43] [Render thread/INFO] [mo.st.Film/]: shot ${s}: done`);
+    }
+    assert.deepEqual(got, ['a', 'n']);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

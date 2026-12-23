@@ -16,7 +16,7 @@ import { decide, listShots, readRecords, recordFile, watch } from './takes.mjs';
 
 // What is worth showing from gradle and the game; harmless shader noise is dropped
 export const HARMLESS = /Unknown variable:|Realms/;
-export const RELEVANT = /\bERROR\b|Exception|FAILED|What went wrong|film failed|lockstep timeout|error:|[\])] shot .*(setup|rolling|done|rehearsal|warning:|goes around|FAILED)|\.mp4 done/;
+export const RELEVANT = /\bERROR\b|Exception|FAILED|What went wrong|film failed|lockstep timeout|error:|(?:[\])]|\]:) shot .*(setup|rolling|done|rehearsal|warning:|goes around|FAILED)|\.mp4 done/;
 export const keep = (line) => RELEVANT.test(line) && !HARMLESS.test(line);
 
 /** The port of the engine that is installed must be the one of the module that is going to run. */
@@ -28,6 +28,16 @@ export function installedPort(d) {
     throw new Error(`the studio installed here is for ${port.loader}-${port.mc}, this module is ${d.loader}-${d.mc}: run setup.mjs again`);
   }
   return port;
+}
+
+/** detect(), but without --module a repo with several loaders means the module of the installed port. */
+export function detectInstalled(project, module) {
+  const d = detect(project, module);
+  if (module !== undefined) return d;
+  try {
+    const { loader } = JSON.parse(fs.readFileSync(path.join(d.root, 'tools/film/port.json'), 'utf8'));
+    return loader === d.loader ? d : detect(project, loader);
+  } catch { return d; }
 }
 
 /** Runs gradle in the mod's repo with the right Java. Every line goes to run-film/<logName> and to onLine. */
@@ -58,7 +68,7 @@ export async function gradle(d, args, onLine, logName = 'film.log') {
 async function main() {
   const { o, rest } = parseArgs(process.argv.slice(2), ['project', 'module']);
   if (!o.project || !(rest[0] || o.list)) throw new Error('usage: node film.mjs --project <repo root> <shot,shot|all> [--draft] [--vertical] [--force] [--list] [--module fabric]');
-  const d = detect(o.project, o.module);
+  const d = detectInstalled(o.project, o.module);
   installedPort(d);
   const takes = path.join(d.root, o.vertical ? 'run-film/film-vertical' : 'run-film/film'), t0 = Date.now() - 1000;
   const src = listShots(path.join(d.dir, 'src/film/java'), ['input/skins', 'tools/film/skins'].map((s) => path.join(d.root, s)));
@@ -87,7 +97,7 @@ async function main() {
   const failed = new Set();
   const code = await gradle(d, args, (l) => {
     record(l);
-    const bad = /[\])] shot (.+?): FAILED /.exec(l);
+    const bad = /(?:[\])]|\]:) shot (.+?): FAILED /.exec(l);
     if (bad) failed.add(bad[1]);
     if (keep(l)) console.log(l.replace(/^\[[^\]]*\]\s*/, '').slice(0, 600));
   });

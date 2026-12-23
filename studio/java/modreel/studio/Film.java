@@ -52,6 +52,7 @@ public final class Film {
 
     private St st = St.BOOT;
     private int wait;
+    private final long born = System.nanoTime();
     private Shot shot;
     private Stage stage;
     /** Every shot is run once unfilmed first; the camera as declared, for the second setup. */
@@ -93,7 +94,16 @@ public final class Film {
     private void tick(Minecraft mc) throws Exception {
         switch (st) {
             case BOOT -> {
-                if (!(mc.screen instanceof TitleScreen) || mc.getOverlay() != null || ++wait < 40) return;
+                if (!(mc.screen instanceof TitleScreen) || mc.getOverlay() != null) {
+                    if (System.nanoTime() - born < 180_000_000_000L) return;
+                    // a warning or an error screen would keep the run waiting for ever, in silence
+                    LOG.error("film failed: no title screen after 3 minutes, the game shows {}", mc.screen == null
+                            ? "no screen" : mc.screen.getClass().getName() + " \"" + mc.screen.getTitle().getString() + "\"");
+                    st = St.DONE;
+                    mc.stop();
+                    return;
+                }
+                if (++wait < 40) return;
                 LOG.info("GL_RENDERER: {}", GlStateManager._getString(7937));
                 // A decorated window is clamped by the desktop; without the frame it is a clean WxH, even taller than it.
                 long win = mc.getWindow().getWindow();

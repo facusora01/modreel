@@ -82,6 +82,10 @@ export function wire(d, port, o = {}) {
   if (d.loader === 'forge') text = lf(text).replace(/\n\[\[mixins\]\]\nconfig=.*\n/, '');
   fs.mkdirSync(path.dirname(path.join(res, meta)), { recursive: true });
   fs.writeFileSync(path.join(res, meta), text);
+  // Forge stops at a "loading warnings" screen for a mod without one
+  const mcmeta = path.join(res, 'pack.mcmeta');
+  if (d.loader === 'fabric') fs.rmSync(mcmeta, { force: true });
+  else fs.copyFileSync(path.join(STUDIO, 'resources/pack.mcmeta'), mcmeta);
   fs.mkdirSync(path.join(d.root, 'tools/film'), { recursive: true });
   fs.copyFileSync(path.join(STUDIO, 'film.gradle'), path.join(d.root, MARK));
   fs.writeFileSync(path.join(d.root, 'tools/film/port.json'), JSON.stringify(port, null, 2) + '\n');
@@ -217,6 +221,7 @@ function selftest() {
   assert.ok(get('build.gradle').includes("reel: 'com.m.film.Storyboard'"));
   const meta = get('src/film/resources/META-INF/mods.toml');
   assert.ok(meta.includes('modreel_studio') && !meta.includes('[[mixins]]'));
+  assert.ok(get('src/film/resources/pack.mcmeta').includes('pack_format'));
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('selftest ok');
 }

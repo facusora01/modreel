@@ -155,9 +155,9 @@ Restart Claude Code and type `/modreel:`. The folder loads as a plugin, which gi
 
 **You need**
 
-- [Claude Code](https://claude.com/claude-code), Node 18 or newer, [ffmpeg](https://ffmpeg.org) 7 or newer on the path, and JDK 17
+- [Claude Code](https://claude.com/claude-code), Node 18 or newer, [ffmpeg](https://ffmpeg.org) 7 or newer on the path, and the JDK of your Minecraft version (17, 21 or 25)
 - A graphics card that runs shaders. It opens a real game window while it films
-- For a mod: a Fabric module for **Minecraft 1.20.1**. For a story: nothing else
+- For a mod: its source code, on Fabric, NeoForge or Forge. For a story: nothing else
 
 Then, in your mod's repo:
 
@@ -175,9 +175,19 @@ Then, in your mod's repo:
 | `input/` | Leave here what you want to use: `skins`, `voices`, `music`, `sounds`, `fonts` |
 | `output/` | The finished videos, GIFs and thumbnails. Previews are apart, in `output/preview` |
 
+### Minecraft versions
+
+| | 1.20.1 | 1.21.1 |
+|---|---|---|
+| **Fabric** | Yes | Yes |
+| **NeoForge** | Use Forge | Yes |
+| **Forge** | Yes | Yes, without shaders |
+
+These are filmed and checked. For any other version from 1.17 on, Claude adapts the film engine the first time: it fixes the code, films four test shots, looks at them, and keeps the result for the next time. The further the version is from these, the more work it takes.
+
 ## Limits
 
-- Only Fabric and Minecraft 1.20.1 today. More versions, NeoForge and Forge are planned.
+- Other Minecraft versions need that first adaptation, and it has not been tried on every one.
 - Claude cannot hear. It checks sound with numbers, and asks you to listen.
 - It does not make voices or images with AI.
 - What you make can go inside your mod too: a short film, an animation, music or pictures. Minecraft does not play video files by itself, so your mod needs its own code or a library to show them. modreel makes the video, not a live cutscene in the game.

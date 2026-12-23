@@ -70,7 +70,8 @@ Stop twice for the user, in every command: after the **plan** and after the **pr
    `node <skill>/scripts/post.mjs --project <root> --preview`
    `node <skill>/scripts/sheet.mjs <video> --fps 1`
    Ask of each part: does this give the feeling in the plan? Then send the user this preview and wait for their answer. They see things that a contact sheet does not show.
-7. **Film everything in full quality**, look again, then render the final. Free-roaming mobs behave differently on each run, so a take that was right in the draft can be wrong now.
+7. **Film in full quality** with `all`. It films only the shots that are missing, changed since their take, or filmed as a draft. Look again: free-roaming mobs behave differently on each run, so a shot that was right in the draft can be wrong now. Then render the final.
+   **One bad shot costs one shot.** Every camera cut is its own take, so fix that shot, film it by name, and keep the rest. If a long shot fails only at one moment, consider covering that moment with a cut to a short new shot.
 8. **Deliver**: the video files, how long they are, what you changed for the film, and what you could not check.
 
 Expect two or three rounds between 5 and 7. That is the normal cost of a good video.

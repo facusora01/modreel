@@ -47,6 +47,7 @@ function make(o) {
   const src = path.join(path.resolve(o.project), 'run-film/film', o.shot + '.mp4');
   if (!fs.existsSync(src)) throw new Error('no take ' + src);
   const out = path.resolve(o.out), tmp = out + '.tmp.png';
+  fs.mkdirSync(path.dirname(out), { recursive: true });
   let crop = "crop='min(iw,ih*16/9)':'min(ih,iw*9/16)'";
   if (o.crop) {
     const [x, y, w] = o.crop.split(',').map(Number);

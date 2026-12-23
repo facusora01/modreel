@@ -57,9 +57,10 @@ export function setup(project, o = {}) {
   }
 
   const gi = path.join(d.root, '.gitignore'), cur = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8') : '';
-  if (!/^\/?run-film\/?\s*$/m.test(cur)) {
-    fs.appendFileSync(gi, `${cur && !cur.endsWith('\n') ? '\n' : ''}run-film/\n`);
-    console.log('ignored run-film/');
+  const add = ['run-film', 'output'].filter((x) => !new RegExp(`^/?${x}/?\\s*$`, 'm').test(cur));
+  if (add.length) {
+    fs.appendFileSync(gi, (cur && !cur.endsWith('\n') ? '\n' : '') + add.map((x) => `/${x}/\n`).join(''));
+    console.log('ignored', add.join(', '));
   }
   return d;
 }
@@ -81,6 +82,14 @@ function selftest() {
   assert.throws(() => setup(tmp), /1\.20\.1/);
   assert.throws(() => detect(tmp, 'nope'), /no fabric\.mod\.json/);
   assert.equal(fill('a __X__ __Y__', { X: 1 }), 'a 1 __Y__');
+  // the folders of the studio are ignored once, whatever the file had before
+  const ign = path.join(tmp, '.gitignore'), log = console.log;
+  fs.writeFileSync(path.join(tmp, 'gradle.properties'), 'mod_id=baby\nminecraft_version=1.20.1\n');
+  fs.writeFileSync(path.join(tmp, 'fabric/build.gradle'), '');
+  fs.writeFileSync(ign, 'build/\nrun-film/');
+  console.log = () => {};
+  try { setup(tmp); setup(tmp); } finally { console.log = log; }
+  assert.equal(fs.readFileSync(ign, 'utf8'), 'build/\nrun-film/\n/output/\n');
   fs.rmSync(tmp, { recursive: true });
   console.log('selftest ok');
 }

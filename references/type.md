@@ -32,7 +32,7 @@ All fonts are scaled to the same height of capitals. The thumbnail uses the `tit
 Do not describe fonts with words: draw them on a frame of the video.
 
 ```
-node <skill>/scripts/post.mjs --project <root> --specimen options.json --shot <name> --t 2 --out type.png
+node <skill>/scripts/post.mjs --project <root> --specimen options.json --shot <name> --t 2 --out <root>/run-film/type.png
 ```
 
 `options.json` holds one `type` per name: `{"as it is": {}, "arcade": {"font": "fonts/PressStart2P-Regular.ttf"}}`. Offer three or four options that fit the feeling, with "as it is" first.

@@ -1,47 +1,191 @@
+<div align="center">
+
 # modreel
 
-A Claude Code skill that directs cinematic videos inside the real Minecraft, in the feeling you choose: epic, tense, sad, calm, funny or any other. It makes mod trailers that also work as tutorials, vertical reels, clips of one feature, short films, mini series and thumbnails.
+**Film cinematic videos inside the real Minecraft, by talking to Claude Code.**
 
-Everything is filmed in the real game. A dev-only Fabric source set runs Minecraft at a fixed timestep, so an external camera moves smoothly while player actors and directed mobs play the scene with shaders on. A script then cuts the takes and adds captions in several languages, the game's own sounds, and music: composed for that video with note blocks, or a file of yours, or none.
+Mod trailers · vertical reels · feature clips · short films · mini series · thumbnails
+
+<img src="docs/media/hero.webp" width="860" alt="A keeper in a yellow raincoat walks a lamp-lit path in a storm and finds a small cat">
+
+[Watch the short film](docs/media/last-lamp.mp4) · [Commands](#commands) · [Install](#install) · [How it works](#how-it-works)
+
+</div>
+
+You say what you want and how it should feel. modreel writes the script, builds the set, directs the actors, moves the camera, films it in the game, and cuts the video with captions, sound and music.
+
+```
+/modreel:trailer epic, about the dragon
+/modreel:reel funny, a creeper that ruins a cake
+/modreel:episode a lighthouse keeper sees the last lamp go out
+```
+
+Nothing is drawn or generated as an image. Every picture on this page was filmed in Minecraft with this skill, and the shots are in [examples/last-lamp](examples/last-lamp).
+
+## One scene, four feelings
+
+The feeling is the first decision, and it is yours. It changes the hour, the weather, the camera, the pace and the music. If you do not name one, modreel asks.
+
+<div align="center">
+<img src="docs/media/feelings.webp" width="860" alt="The same character and place filmed as epic, sad, horror and calm">
+</div>
+
+## A short film, start to end
+
+<div align="center">
+<a href="docs/media/last-lamp.mp4"><img src="docs/media/last-lamp.jpg" width="720" alt="Thumbnail of the short film The last lamp"></a>
+
+*The last lamp*. Click to open the video, with sound.
+</div>
+
+It has a story, a character with her own skin, a storm with directed lightning, captions in two languages, and music composed for it. There is no mod in it: a story only needs the empty project that comes with the skill.
+
+## What it can film
+
+<table>
+<tr>
+<td width="34%" align="center"><img src="docs/media/reel.webp" width="260" alt="Vertical clip: a creeper looks over the shoulder of a player who shows a cake"></td>
+<td>
+
+### Vertical, for phones
+
+`/modreel:reel` films at 1080x1920 in the game. It is not a crop of a wide shot, so the picture stays sharp and the framing is made for a phone. Captions keep clear of the buttons of TikTok, Reels and Shorts.
+
+</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/media/interface.webp" width="380" alt="A fight with name tags, hearts and hotbar, then a chest with a tooltip"></td>
+<td>
+
+### Names, HUD and menus
+
+Hidden by default, for a clean picture. A shot can show them when they are the subject: a mod that adds a bar, a level over a mob, a machine with its own screen. The cursor is scripted, so tooltips show when you need them.
+
+</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/media/acting.webp" width="380" alt="Around a campfire one character sits, one lies down and one sleeps, with a cat"></td>
+<td>
+
+### Actors and mobs
+
+Players walk, look, fight, use blocks, sit, lie down, sleep and crawl, with your own skins and armor. Mobs follow the script while their mod keeps working on them. Rain, storms and lightning are on cue.
+
+</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/media/looks.jpg" width="380" alt="One frame without color and with the looks epic, sad, horror, warm, and with cinema bars"></td>
+<td>
+
+### Color, only if you hint at it
+
+The game's picture stays untouched unless your words suggest a look: epic, sad, horror or warm, for the whole video or one shot. Cinema bars are one word away.
+
+</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/media/type.jpg" width="380" alt="The same title and caption in six pixel fonts"></td>
+<td>
+
+### Your lettering, always 8-bit
+
+Captions and thumbnails use the Minecraft font until you ask for another. Bring any font file, choose the colors, the outline and the box. Every font is cut to hard pixels.
+
+</td>
+</tr>
+</table>
 
 ## Commands
 
-```
-/modreel:setup              add the film studio to a repo
-/modreel:plan [video]       story, shot list and captions for you to approve
-/modreel:trailer            the full video of a mod, 60 to 120 s
-/modreel:reel [idea]        vertical 9:16 for TikTok, Reels and Shorts
-/modreel:feature <name>     a horizontal clip of one feature
-/modreel:episode [premise]  a short film, or an episode of a mini series
-/modreel:film <shots>       film or refilm single shots
-/modreel:edit <change>      recut, captions, music, with no filming
-/modreel:thumbnail          a thumbnail per language
-/modreel:publish            titles, descriptions, tags and mod page text
+| Command | What you get |
+|---|---|
+| `/modreel:setup` | The film studio added to a mod's repo |
+| `/modreel:plan [video]` | Story, shot list, captions and music to approve, with no filming |
+| `/modreel:trailer` | The full video of a mod, 60 to 120 s, that also teaches how to play |
+| `/modreel:reel [idea]` | A vertical video, 10 to 30 s |
+| `/modreel:feature <name>` | One feature, 8 to 25 s, for a mod page or a post |
+| `/modreel:episode [premise]` | A short film, or the next episode of a series |
+| `/modreel:film <shots>` | Only the shots you name, or only those that changed |
+| `/modreel:edit <change>` | A new cut, captions, voices or music, with no filming |
+| `/modreel:type [style]` | Another font, colors or box for the text, always 8-bit |
+| `/modreel:thumbnail` | A 1280x720 thumbnail per language |
+| `/modreel:publish` | Titles, descriptions, tags and mod page text |
+
+Or use your own words with `/modreel`.
+
+## How it works
+
+1. **Plan.** Claude reads your mod, or your premise, and writes the script. You approve it.
+2. **Film drafts.** Minecraft opens and plays the scene. Claude checks a contact sheet of every take, like the one below, and films again only the shots that went wrong.
+3. **Preview.** You watch a quick cut and say what to change.
+4. **Final.** Everything is filmed in full quality and rendered, one file per language.
+
+<div align="center">
+<img src="docs/media/sheet.jpg" width="720" alt="Contact sheet: twelve frames of one take">
+</div>
+
+It stops for you twice, after the plan and after the preview. Say "do it in one go" and it does not stop.
+
+A shot is a few lines of Java, so any scene can be changed and filmed again, the same way each time:
+
+```java
+new Shot("cat", 4, NIGHT, s -> {
+    set(s);
+    kitten(s, 13.2, 0.9, 90).lookAt(9.5, 0.9, 0.2);
+    s.cam().at(0, 10.2, 0.55, 0.3,  13.2, 0.45, 0.9,  34)    // second, camera, look at, field of view
+           .at(4, 10.9, 0.50, 0.45, 13.2, 0.45, 0.9,  30);
+}).thunder()
 ```
 
-Say the feeling you want: `/modreel:trailer epic, about the dragon`. If you do not, it asks. You can also use your own words with `/modreel`.
+The game runs in slow steps while it films: each picture is exactly 1/60 s, however long it takes to draw. That is why the camera never stutters, even with heavy shaders.
+
+### Sound
+
+- **Game sounds** are logged with their position while filming, and placed again in the mix.
+- **Music** is composed for each video with the game's note blocks, or is a file of yours, or is left out for you to add later.
+- **Voices** are your own recordings. Each one is tied to its caption, and the rest of the sound drops while someone speaks.
 
 ## Install
-
-Clone it into your skills folder:
 
 ```
 git clone https://github.com/facusora01/modreel ~/.claude/skills/modreel
 ```
 
-Claude Code loads the folder as a plugin, which gives the commands their `modreel:` prefix. Restart Claude Code after you clone it.
+Restart Claude Code and type `/modreel:`. The folder loads as a plugin, which gives the commands their prefix.
 
-Needs Node 18+, ffmpeg, JDK 17 and a graphics card that runs shaders. The mod needs a Fabric module for Minecraft 1.20.1. A series with no mod uses an empty Fabric project.
+**You need**
+
+- [Claude Code](https://claude.com/claude-code), Node 18 or newer, [ffmpeg](https://ffmpeg.org) on the path, and JDK 17
+- A graphics card that runs shaders. It opens a real game window while it films
+- For a mod: a Fabric module for **Minecraft 1.20.1**. For a story: nothing else
+
+Then, in your mod's repo:
+
+```
+/modreel:setup
+/modreel:plan trailer
+```
+
+## Limits
+
+- Only Fabric and Minecraft 1.20.1 today. More versions, NeoForge and Forge are planned.
+- Claude cannot hear. It checks sound with numbers, and asks you to listen.
+- It does not make voices or images with AI.
+- The film studio is for development only. It is never part of your mod's jar.
 
 ## What is inside
 
-- `SKILL.md`: the rules and the production loop. `skills/`: one file per command. `references/`: how to write, direct, cut and publish.
-- `studio/`: the Minecraft engine (camera, actors, puppets, recorder) and templates.
-- `scripts/`: setup, filming, contact sheets, editing, music, thumbnails.
-- `examples/babyneeds/`: the storyboard, set and edit of a finished two-minute video.
+| Folder | Holds |
+|---|---|
+| [`SKILL.md`](SKILL.md), `skills/` | The rules, and one file per command |
+| `references/` | How to write, direct, light, cut, score and publish |
+| `studio/` | The film engine for Minecraft, templates, and an empty project for stories |
+| `scripts/` | Setup, filming, editing, music and thumbnails. Node only, no packages |
+| [`examples/last-lamp`](examples/last-lamp) | The short film and every clip on this page |
+| [`examples/babyneeds`](examples/babyneeds) | The storyboard and edit of a two-minute mod trailer |
 
-Sodium, Iris and the shader pack are downloaded from Modrinth on the first run. Minecraft sounds and fonts are read from your own installation. None of them are in this repo.
+Sodium, Iris and the Complementary shaders are downloaded from Modrinth on the first run. Minecraft's sounds and fonts are read from your own installation. None of them are in this repo.
 
 ## License
 
-MIT. Minecraft, the mods and the shaders belong to their owners.
+[MIT](LICENSE). Minecraft belongs to Mojang, and the mods and shaders to their authors. This project is not affiliated with Mojang or Microsoft.

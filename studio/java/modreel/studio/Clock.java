@@ -95,7 +95,10 @@ public final class Clock {
 
     public static void serverHead(MinecraftServer server) {
         acquired = false;
-        if (!rolling) return;
+        if (!rolling) {
+            if (Stage.rehearsing()) Stage.serverTick(server);
+            return;
+        }
         try {
             while (rolling && !(acquired = PERMITS.tryAcquire(50, TimeUnit.MILLISECONDS))) {
                 // wait for the client

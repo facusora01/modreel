@@ -8,6 +8,9 @@ Symptom first. All of these happened.
 | Mob without the state you gave it, or walking off with its AI back | It was created before its chunk accepted entities; joining later reset it | The engine waits for `loaded()`. Never spawn before it. Log the mob's state at second 0 if in doubt. |
 | Newborns or dropped items vanish | A cleanup of wild mobs ran during the take | Cleanup runs only before the take |
 | The subject is missing in a take that was fine in the draft | It was free and wandered during warm-up | Make it a puppet, and keep only the mod goal you need with `keepGoal` |
+| `FAILED in rehearsal ... blocked by <block>` | The path is not possible: a slab before a door lifts the head into the frame, a closed door, a fence | Change the block or the points. The old take, if any, stays on disk: do not use it. |
+| `is stuck ... another entity` | Someone stands in the way | Move them, or walk at another moment |
+| `warning: ... still N blocks from ... when the shot ends` | The walk needs more time than the shot has | Start closer, walk faster or make the shot longer |
 | Mob walks in circles | Path points too close, or too sharp a turn | Space the points. The engine turns in place above 60 degrees. |
 | Mob stands on the furniture | It touched a full block while turning and stepped up | Move full blocks away from where it turns |
 | Goats, camels and others ignore the puppet | They run on a brain, not goals | The engine clears the brain's behaviours too |

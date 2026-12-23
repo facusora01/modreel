@@ -1,10 +1,7 @@
 package modreel.studio;
 
 import java.lang.reflect.Field;
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.List;
-
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -18,7 +15,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class Puppet {
     public final Mob mob;
-    private final Deque<Vec3> path = new ArrayDeque<>();
+    final Way way = new Way(new Way.Reach(0.7, 0.3, 0.3));
     private double speed = 1.0;
     private float heading;
     private boolean moving;
@@ -50,12 +47,9 @@ public final class Puppet {
 
     /** Walk through these points in turn, no stop at each. A point with a higher y makes it jump up to it. */
     public Puppet path(List<Vec3> points, double speed) {
-        path.clear();
         facing = null;
-        for (Vec3 p : points) {
-            path.add(new Vec3(Film.ORIGIN.getX() + p.x, Double.isNaN(p.y) ? Double.NaN : Film.ORIGIN.getY() + p.y,
-                    Film.ORIGIN.getZ() + p.z));
-        }
+        way.set(points.stream().map(p -> new Vec3(Film.ORIGIN.getX() + p.x,
+                Double.isNaN(p.y) ? Double.NaN : Film.ORIGIN.getY() + p.y, Film.ORIGIN.getZ() + p.z)).toList());
         this.speed = speed;
         heading = mob.getYRot();
         moving = true;
@@ -63,7 +57,7 @@ public final class Puppet {
     }
 
     public boolean walking() {
-        return !path.isEmpty();
+        return !way.isEmpty();
     }
 
     public Puppet lookAt(double x, double y, double z) {
@@ -85,16 +79,17 @@ public final class Puppet {
     }
 
     void tick() {
-        if (Film.reel.resting(mob)) return;
-        if (!path.isEmpty()) {
-            Vec3 wp = path.peek();
-            double dx = wp.x - mob.getX();
-            double dz = wp.z - mob.getZ();
-            if (Math.sqrt(dx * dx + dz * dz) < (path.size() > 1 ? 0.7 : 0.3)) path.poll();
-            if (!path.isEmpty()) {
-                wp = path.peek();
-                dx = wp.x - mob.getX();
-                dz = wp.z - mob.getZ();
+        if (Film.reel.resting(mob)) {
+            way.rest();
+            return;
+        }
+        way.route(mob, mob.getBbHeight(), mob.maxUpStep(), mob.maxUpStep());
+        if (!way.isEmpty()) {
+            way.arrive(mob);
+            if (!way.isEmpty()) {
+                Vec3 wp = way.head();
+                double dx = wp.x - mob.getX();
+                double dz = wp.z - mob.getZ();
                 float want = (float) (Mth.atan2(dz, dx) * 57.29578) - 90;
                 float turn = Mth.wrapDegrees(want - heading);
                 heading += Mth.clamp(turn, -12, 12);
@@ -104,8 +99,12 @@ public final class Puppet {
                     mob.yBodyRot = heading;
                     return;
                 }
+                way.watch(mob, speed);
+                if (way.isEmpty()) return;
                 double rad = heading * Mth.DEG_TO_RAD;
                 double y = !Double.isNaN(wp.y) && wp.y > mob.getY() + 0.6 ? wp.y : mob.getY();
+                // the move control alone does not jump for a point this far ahead
+                if (y > mob.getY() && mob.horizontalCollision && mob.onGround()) mob.getJumpControl().jump();
                 mob.getMoveControl().setWantedPosition(mob.getX() - Math.sin(rad) * 1.5, y,
                         mob.getZ() + Math.cos(rad) * 1.5, speed);
                 return;

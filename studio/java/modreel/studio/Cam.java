@@ -36,6 +36,26 @@ public final class Cam {
         return this;
     }
 
+    /** Puts the camera back as it is now, so that a setup can run a second time on it. */
+    Runnable snapshot() {
+        List<Key> was = List.copyOf(keys);
+        double wasShake = shake, y = followY, smooth = followSmooth, from = followFrom, to = followTo;
+        int id = followId;
+        return () -> {
+            keys.clear();
+            keys.addAll(was);
+            shake = wasShake;
+            followId = id;
+            followY = y;
+            followSmooth = smooth;
+            followFrom = from;
+            followTo = to;
+            smoothed = null;
+            velocity = Vec3.ZERO;
+            lastFrame = Integer.MIN_VALUE;
+        };
+    }
+
     /** Subtle handheld wobble, amplitude in blocks (0.02 is about right). */
     public Cam handheld(double amplitude) {
         shake = amplitude;

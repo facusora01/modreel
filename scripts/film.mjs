@@ -13,7 +13,7 @@ import { duration, sheet } from './sheet.mjs';
 
 // What is worth showing from gradle and the game; harmless shader noise is dropped
 export const HARMLESS = /Unknown variable:|Realms/;
-export const RELEVANT = /\bERROR\b|Exception|FAILED|What went wrong|film failed|lockstep timeout|error:|\] shot .*(setup|rolling|done)|\.mp4 done/;
+export const RELEVANT = /\bERROR\b|Exception|FAILED|What went wrong|film failed|lockstep timeout|error:|[\])] shot .*(setup|rolling|done|rehearsal|warning:|goes around|FAILED)|\.mp4 done/;
 export const keep = (line) => RELEVANT.test(line) && !HARMLESS.test(line);
 
 async function main() {
@@ -29,11 +29,16 @@ async function main() {
   console.log(`gradle ${args.join(' ')} (JDK ${findJdk17()})`);
   const p = spawn(win ? `"${gw}"` : gw, args, { cwd: d.root, shell: win, env: { ...process.env, JAVA_HOME: findJdk17() } });
   let tail = '';
+  const failed = new Set();
   const feed = (b) => {
     log.write(b);
     const lines = (tail + b).split(/\r?\n/);
     tail = lines.pop();
-    for (const l of lines) if (keep(l)) console.log(l.replace(/^\[[^\]]*\]\s*/, '').slice(0, 300));
+    for (const l of lines) {
+      const bad = /[\])] shot (.+?): FAILED /.exec(l);
+      if (bad) failed.add(bad[1]);
+      if (keep(l)) console.log(l.replace(/^\[[^\]]*\]\s*/, '').slice(0, 600));
+    }
   };
   p.stdout.on('data', feed); p.stderr.on('data', feed);
   const code = await new Promise((r) => p.on('close', r));
@@ -47,7 +52,8 @@ async function main() {
     for (const f of sheet(v, { fps: Math.min(2, 24 / duration(v)) })) console.log('sheet', f);
   }
   if (!shots.length) console.log('no take was written, see run-film/film.log');
-  process.exit(code === 0 && shots.length ? 0 : 1);
+  if (failed.size) console.log('FAILED shots:', [...failed].join(', '), '(reasons above and in run-film/film.log)');
+  process.exit(code === 0 && shots.length && !failed.size ? 0 : 1);
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -31,12 +31,25 @@ new Shot("floor", 10, GOLDEN, s -> {            // name, seconds, time of day
 
 | Piece | Does |
 |---|---|
-| `Stage` | `set`, `fill`, `flatten`, `mob`, `puppet`, `actor`, `at(second, run)`, `cam()` |
+| `Stage` | `set`, `fill`, `flatten`, `mob`, `puppet`, `actor`, `at(second, run)`, `cam()`, `lightning(x, y, z)` |
+| `Shot` | what the whole take has: `.rain()`, `.thunder()`, `.names()`, `.hud()`, written after the constructor |
 | `Actor` | a player: `walkTo`, `path`, `lookAt`, `hold`, `swing`, `crouch`, `jump`, `hit`, `interact`, `use` |
+| `Actor`, looks | `skin("ana.png")`, `wear(items...)`, `offHand(item)`, `food(level)` |
+| `Actor`, poses | `sit(height)`, `lie()`, `sleep(x, y, z)`, `crawl()`, `stand()` |
 | `Puppet` | a mob with its own ideas removed: `walkTo`, `path`, `lookAt`, `face`; the mob is `.mob` |
 | `Cam` | `at(...)` keys, `follow(entity, yOffset, smooth, from, to)`, `handheld(amount)` |
 
 **Puppet or free?** Use a puppet for anyone the story depends on. Leave mobs free when their own behaviour is the subject (a herd that grazes) or when they are background. Free mobs walk out of frame.
+
+**Names, HUD and menus** are hidden unless the shot asks for them: [interface.md](interface.md).
+
+## Characters
+
+- **Skin**: a 64x64 PNG of the user in `tools/film/skins`. `slim` must match the arms of the skin. Without a file, the actor gets a skin of the game that depends on the name. Ask whose skin it is before you publish a video with it.
+- **Sit**: `sit(0.5)` on a slab or a stair, `sit(0)` on the ground. The number is the height of the seat in the block where the actor stands.
+- **Lie** is for a fallen or resting body: the feet point to where the actor was looking. **Sleep** needs a bed at that block, and works by day.
+- `walkTo` and `path` make a sitting or lying actor stand up first. A crawling one goes on crawling until `stand()`.
+- `wear` puts each piece in its place. Armor also tells characters apart from far away.
 
 ## The set
 
@@ -60,7 +73,7 @@ new Shot("floor", 10, GOLDEN, s -> {            // name, seconds, time of day
 
 ## Light
 
-The hour is the strongest tool for the feeling. Early morning (1200): calm, a beginning. Noon (4000): action, clarity. Afternoon (9800 to 11300): warmth, memory. Sunset (12000): an ending, something epic. Night (15000 to 18000): fear, loneliness; it needs a lantern or a fire near the subject, or the picture is black. Film one draft of each night shot first. The engine always sets a clear sky. Keep the sun behind or beside the camera. Interiors need a window behind the subject and one or two lanterns.
+The hour is the strongest tool for the feeling. Early morning (1200): calm, a beginning. Noon (4000): action, clarity. Afternoon (9800 to 11300): warmth, memory. Sunset (12000): an ending, something epic. Night (15000 to 18000): fear, loneliness; it needs a lantern or a fire near the subject, or the picture is black. Film one draft of each night shot first. The sky is clear unless the shot has `.rain()` or `.thunder()`. Rain is grey and flat, and its drops are faint with the shader: put a lantern or a dark wall behind them. Thunder is not much darker than rain, so film it at dusk, and place each `lightning` yourself, just before the picture that it reveals. Keep the sun behind or beside the camera. Interiors need a window behind the subject and one or two lanterns.
 
 ## Movement that looks alive
 

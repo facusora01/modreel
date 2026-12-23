@@ -5,18 +5,28 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
+import java.util.function.Supplier;
 
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
+import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -33,7 +43,7 @@ public final class Stage {
     private record Event(int tick, long order, Runnable run) {
     }
 
-    static Stage current;
+    public static Stage current;
 
     public final ServerLevel level;
     public final Shot shot;
@@ -43,10 +53,11 @@ public final class Stage {
     private final List<ChunkPos> forced = new ArrayList<>();
     private final PriorityQueue<Event> events = new PriorityQueue<>((a, b) ->
             a.tick != b.tick ? Integer.compare(a.tick, b.tick) : Long.compare(a.order, b.order));
-    private final java.util.Set<java.util.UUID> mine = new java.util.HashSet<>();
+    final java.util.Set<java.util.UUID> mine = new java.util.HashSet<>();
     private long order;
     private int takeTick;
     private volatile boolean taking;
+    private Actor hudActor;
 
     Stage(ServerLevel level, Shot shot) {
         this.level = level;
@@ -132,10 +143,127 @@ public final class Stage {
 
     // ------------------------------------------------------------------ world
 
-    /** Clear sky; the time of day comes from the shot. */
+    /** Time of day and weather come from the shot; rain is at full strength from the first frame, or gone. */
     void weather() {
         level.setDayTime(shot.dayTime);
-        level.setWeatherParameters(1_000_000, 0, false, false);
+        boolean wet = shot.rain || shot.thunder;
+        boolean was = level.getRainLevel(1) > 0;
+        level.setWeatherParameters(wet ? 0 : 1_000_000, wet ? 1_000_000 : 0, wet, shot.thunder);
+        if (!wet && !was) return;
+        level.setRainLevel(wet ? 1 : 0);
+        level.setThunderLevel(shot.thunder ? 1 : 0);
+        // the server only tells the client about levels that change on their own
+        ServerPlayer d = director();
+        d.connection.send(new ClientboundGameEventPacket(
+                wet ? ClientboundGameEventPacket.START_RAINING : ClientboundGameEventPacket.STOP_RAINING, 0));
+        d.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.RAIN_LEVEL_CHANGE, wet ? 1 : 0));
+        d.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.THUNDER_LEVEL_CHANGE, shot.thunder ? 1 : 0));
+    }
+
+    /** A lightning bolt to look at: no fire, no damage. */
+    public void lightning(double x, double y, double z) {
+        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
+        bolt.moveTo(Film.abs(x, y, z));
+        bolt.setVisualOnly(true);
+        mine.add(bolt.getUUID());
+        level.addFreshEntity(bolt);
+    }
+
+    // ------------------------------------------------------------------ HUD and menus
+
+    /** The real player behind the camera: its HUD and menus are the ones filmed. Reset when the shot ends. */
+    public ServerPlayer director() {
+        return Film.localPlayer(level.getServer());
+    }
+
+    /** From now on the HUD is the actor's: inventory, held slot, armor, health, food, xp and effects. */
+    public void hudOf(Actor actor) {
+        hudActor = actor;
+        mirror();
+    }
+
+    private void mirror() {
+        ServerPlayer d = director();
+        Inventory from = hudActor.getInventory();
+        Inventory to = d.getInventory();
+        for (int i = 0; i < from.getContainerSize(); i++) {
+            if (!ItemStack.matches(from.getItem(i), to.getItem(i))) to.setItem(i, from.getItem(i).copy());
+        }
+        if (to.selected != from.selected) select(d, from.selected);
+        // never 0: that would put the death screen on the film
+        d.setHealth(Math.max(0.5f, hudActor.getHealth()));
+        d.setAbsorptionAmount(hudActor.getAbsorptionAmount());
+        d.getFoodData().setFoodLevel(hudActor.getFoodData().getFoodLevel());
+        d.getFoodData().setSaturation(hudActor.getFoodData().getSaturationLevel());
+        if (d.experienceLevel != hudActor.experienceLevel || d.experienceProgress != hudActor.experienceProgress) {
+            d.experienceProgress = hudActor.experienceProgress;
+            d.setExperienceLevels(hudActor.experienceLevel);
+        }
+        for (MobEffectInstance e : List.copyOf(d.getActiveEffects())) {
+            if (!hudActor.hasEffect(e.getEffect())) d.removeEffect(e.getEffect());
+        }
+        for (MobEffectInstance e : hudActor.getActiveEffects()) {
+            MobEffectInstance has = d.getEffect(e.getEffect());
+            // not visible: the icon shows, but no particles swirl around the camera
+            if (has == null || has.getAmplifier() != e.getAmplifier()) {
+                d.addEffect(new MobEffectInstance(e.getEffect(), e.getDuration(), e.getAmplifier(), e.isAmbient(), false, e.showIcon()));
+            }
+        }
+    }
+
+    private static void select(ServerPlayer d, int slot) {
+        d.getInventory().selected = slot;
+        d.connection.send(new ClientboundSetCarriedItemPacket(slot));
+    }
+
+    /** Open a server menu (a chest, a mod's machine) for the director; its screen is filmed. */
+    public void menu(MenuProvider provider) {
+        director().openMenu(provider);
+    }
+
+    /** Open a screen that needs no server menu. The supplier runs on the client thread. */
+    public void screen(Supplier<Screen> screen) {
+        director().doCloseContainer();
+        Minecraft mc = Minecraft.getInstance();
+        mc.execute(() -> {
+            mc.player.containerMenu = mc.player.inventoryMenu;
+            mc.setScreen(screen.get());
+        });
+    }
+
+    public void closeMenu() {
+        ServerPlayer d = director();
+        if (d.containerMenu != d.inventoryMenu) {
+            d.closeContainer();
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        mc.execute(() -> {
+            if (mc.screen != null) mc.setScreen(null);
+        });
+    }
+
+    /** Where the cursor is in an open screen, in gui-scaled pixels: for hovering and tooltips. It is not drawn. */
+    public void mouse(double x, double y) {
+        Director.mouseX = x;
+        Director.mouseY = y;
+    }
+
+    private void resetDirector() {
+        closeMenu();
+        mouse(0, 0);
+        ServerPlayer d = director();
+        d.getInventory().clearContent();
+        select(d, 0);
+        d.removeAllEffects();
+        d.setHealth(d.getMaxHealth());
+        d.setAbsorptionAmount(0);
+        d.getFoodData().setFoodLevel(20);
+        d.getFoodData().setSaturation(5);
+        d.experienceProgress = 0;
+        d.totalExperience = 0;
+        d.setExperienceLevels(0);
+        d.clearFire();
     }
 
     // ------------------------------------------------------------------ entities
@@ -192,6 +320,7 @@ public final class Stage {
             }
             // not during the take: chicks that hatch and things that get dropped belong in it
             if (!s.taking && server.getTickCount() % 10 == 0) s.sweep();
+            if (s.hudActor != null) s.mirror();
             for (Puppet p : s.puppets) p.tick();
         } catch (RuntimeException e) {
             Film.LOG.error("shot script failed", e);
@@ -207,6 +336,7 @@ public final class Stage {
     void cleanup() {
         taking = false;
         current = null;
+        resetDirector();
         for (Actor a : actors) a.remove();
         for (Entity e : level.getEntities(EntityTypeTest.forClass(Entity.class), x -> !(x instanceof Player))) e.discard();
         undo.forEach((pos, state) -> level.setBlock(pos, state, 2 | 16));

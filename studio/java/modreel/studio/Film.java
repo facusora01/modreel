@@ -136,6 +136,7 @@ public final class Film implements ClientModInitializer {
                     return;
                 }
                 LOG.info("shot {}: setup", shot.name);
+                mc.options.hideGui = !shot.hud;
                 MinecraftServer server = mc.getSingleplayerServer();
                 Shot s = shot;
                 stage = server.submit(() -> new Stage(server.overworld(), s)).join();
@@ -171,6 +172,7 @@ public final class Film implements ClientModInitializer {
                 follow(mc, 0);
                 if (++wait < shot.warmup || !mc.levelRenderer.hasRenderedAllChunks()) return;
                 Director.takeStart = Clock.frame;
+                mc.getToasts().clear();
                 LOG.info("shot {}: rolling, frame {} (tick aligned: {})", shot.name, Clock.frame,
                         Clock.frame % (Clock.fps / 20) == 0);
                 Recorder.begin(shot, stills, Boolean.getBoolean("film.draft"));

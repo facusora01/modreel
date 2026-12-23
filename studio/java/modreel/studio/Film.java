@@ -22,6 +22,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
@@ -50,12 +51,16 @@ public final class Film implements ClientModInitializer {
     static final int W = VERTICAL ? 1080 : 1920;
     static final int H = VERTICAL ? 1920 : 1080;
 
-    private enum St { BOOT, JOIN, NEXT, LOAD, SETTLE, WARM, TAKE, DONE }
+    private enum St { BOOT, JOIN, NEXT, LOAD, REHEARSE, REBUILD, SETTLE, WARM, TAKE, DONE }
 
     private St st = St.BOOT;
     private int wait;
     private Shot shot;
     private Stage stage;
+    /** Every shot is run once unfilmed first; the camera as declared, for the second setup. */
+    private boolean rehearsed;
+    private Runnable resetCam;
+    private long rehearsalStart;
     private final Deque<Shot> queue = new ArrayDeque<>();
     private Set<Integer> stills;
 
@@ -137,26 +142,57 @@ public final class Film implements ClientModInitializer {
                 }
                 LOG.info("shot {}: setup", shot.name);
                 mc.options.hideGui = !shot.hud;
-                MinecraftServer server = mc.getSingleplayerServer();
-                Shot s = shot;
-                stage = server.submit(() -> new Stage(server.overworld(), s)).join();
-                st = St.LOAD;
+                rehearsed = false;
+                resetCam = shot.cam.snapshot();
+                build(mc);
             }
             case LOAD -> {
                 MinecraftServer server = mc.getSingleplayerServer();
                 if (!server.submit(stage::loaded).join()) return;
                 Shot s = shot;
                 server.submit(() -> {
-                    s.setup.accept(stage);
-                    stage.weather();
-                    stage.sweep();
-                    Vec3 c = s.cam.startPos();
-                    localPlayer(server).teleportTo(c.x, c.y - 1.62, c.z);
+                    try {
+                        s.setup.accept(stage);
+                        stage.weather();
+                        stage.sweep();
+                        Vec3 c = s.cam.startPos();
+                        localPlayer(server).teleportTo(c.x, c.y - 1.62, c.z);
+                    } catch (RuntimeException e) {
+                        LOG.error("shot script failed", e);
+                        stage.fail("shot script failed: " + e);
+                    }
                 }).join();
                 Director.shot = shot;
                 Director.takeStart = -1;
-                st = St.SETTLE;
                 wait = 0;
+                if (stage.failure != null) {
+                    failed(mc, rehearsed ? "in the setup of the take" : "in rehearsal, not filmed");
+                } else if (rehearsed) {
+                    LOG.info("shot {}: rehearsal and rebuild added {} ms", shot.name, (System.nanoTime() - rehearsalStart) / 1_000_000);
+                    st = St.SETTLE;
+                } else {
+                    rehearsalStart = System.nanoTime();
+                    server.submit(stage::rehearse).join();
+                    st = St.REHEARSE;
+                }
+            }
+            case REHEARSE -> {
+                if (Stage.rehearsing()) return;
+                if (stage.failure != null) {
+                    failed(mc, "in rehearsal, not filmed");
+                    return;
+                }
+                LOG.info("shot {}: rehearsal passed in {} ms", shot.name, (System.nanoTime() - rehearsalStart) / 1_000_000);
+                clear(mc);
+                st = St.REBUILD;
+                wait = 0;
+            }
+            case REBUILD -> {
+                // the client takes a few ticks to forget what it saw
+                if (++wait < 10) return;
+                rehearsed = true;
+                resetCam.run();
+                build(mc);
             }
             case SETTLE -> {
                 Vec3 c = shot.cam.startPos();
@@ -170,6 +206,10 @@ public final class Film implements ClientModInitializer {
             }
             case WARM -> {
                 follow(mc, 0);
+                if (stage.failure != null) {
+                    failed(mc, "before the take");
+                    return;
+                }
                 if (++wait < shot.warmup || !mc.levelRenderer.hasRenderedAllChunks()) return;
                 Director.takeStart = Clock.frame;
                 mc.getToasts().clear();
@@ -181,20 +221,49 @@ public final class Film implements ClientModInitializer {
             }
             case TAKE -> {
                 follow(mc, Director.time());
+                if (stage.failure != null) {
+                    double t = Director.time();
+                    Recorder.end();
+                    failed(mc, String.format(java.util.Locale.ROOT, "in the take at %.1f s, the video stops there", t));
+                    return;
+                }
                 if (!Recorder.finished()) return;
                 Recorder.end();
-                Clock.stop();
-                Director.takeStart = -1;
-                MinecraftServer server = mc.getSingleplayerServer();
-                Stage done = stage;
-                server.submit(done::cleanup).join();
-                mc.particleEngine.setLevel(mc.level);
+                clear(mc);
                 LOG.info("shot {}: done", shot.name);
                 st = St.NEXT;
             }
             case DONE -> {
             }
         }
+    }
+
+    private void build(Minecraft mc) {
+        MinecraftServer server = mc.getSingleplayerServer();
+        Shot s = shot;
+        stage = server.submit(() -> new Stage(server.overworld(), s)).join();
+        st = St.LOAD;
+    }
+
+    private void failed(Minecraft mc, String when) {
+        LOG.error("shot {}: FAILED {}: {}", shot.name, when, stage.failure);
+        clear(mc);
+        st = St.NEXT;
+    }
+
+    /** Ends a shot or its rehearsal: the set goes, and with it whatever the client still shows or plays of it. */
+    private void clear(Minecraft mc) {
+        Clock.stop();
+        Director.takeStart = -1;
+        MinecraftServer server = mc.getSingleplayerServer();
+        Stage done = stage;
+        server.submit(done::cleanup).join();
+        mc.particleEngine.setLevel(mc.level);
+        mc.getSoundManager().stop();
+        mc.gui.clear();
+        mc.gui.setOverlayMessage(Component.empty(), false);
+        mc.gui.getChat().clearMessages(false);
+        mc.gui.getBossOverlay().reset();
     }
 
     /** The real local player is a spectator that rides along under the camera, so chunks and shader brightness follow. */

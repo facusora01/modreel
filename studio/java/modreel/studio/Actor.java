@@ -5,8 +5,6 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -63,7 +61,7 @@ public final class Actor extends ServerPlayer {
     public static final Set<UUID> TURN = ConcurrentHashMap.newKeySet();
     /** Client skin textures of the actors that were given one. */
     public static final Map<UUID, ResourceLocation> SKINS = new ConcurrentHashMap<>();
-    private final Deque<Vec3> path = new ArrayDeque<>();
+    final Way way = new Way(new Way.Reach(0.6, 0.25, 0.25));
     private double speed = 0.8;
     private Supplier<Vec3> look;
     private int food = 20;
@@ -114,14 +112,13 @@ public final class Actor extends ServerPlayer {
     /** Walk through these points in turn without stopping at each. */
     public Actor path(List<Vec3> points, double speed) {
         if (seat != null || posture == Pose.SLEEPING) stand();
-        path.clear();
-        for (Vec3 p : points) path.add(Film.abs(p.x, 0, p.z));
+        way.set(points.stream().map(p -> new Vec3(Film.ORIGIN.getX() + p.x, Double.NaN, Film.ORIGIN.getZ() + p.z)).toList());
         this.speed = speed;
         return this;
     }
 
     public boolean walking() {
-        return !path.isEmpty();
+        return !way.isEmpty();
     }
 
     /** Smoothly turn the head, then the body, to a point (relative coordinates) while standing. */
@@ -256,7 +253,7 @@ public final class Actor extends ServerPlayer {
         stand();
         before = position();
         posture = Pose.SLEEPING;
-        path.clear();
+        way.set(List.of());
         setXRot(0);
         setNoGravity(true); // lifted so that the body is not half in the ground
         setPos(getX(), getY() + 0.12, getZ());
@@ -272,7 +269,7 @@ public final class Actor extends ServerPlayer {
         stand();
         before = position();
         posture = Pose.SLEEPING;
-        path.clear();
+        way.set(List.of());
         startSleeping(pos);
         return this;
     }
@@ -349,16 +346,19 @@ public final class Actor extends ServerPlayer {
             return;
         }
         float wantPitch = 0;
-        if (!path.isEmpty()) {
-            Vec3 wp = path.peek();
+        way.route(this, getDimensions(posture != null ? posture : isShiftKeyDown() ? Pose.CROUCHING : Pose.STANDING).height,
+                maxUpStep(), 1.25);
+        if (!way.isEmpty()) {
+            Vec3 wp = way.head();
             double dx = wp.x - getX();
             double dz = wp.z - getZ();
-            if (Math.sqrt(dx * dx + dz * dz) < (path.size() > 1 ? 0.6 : 0.25)) path.poll();
-            if (!path.isEmpty()) {
+            way.arrive(this);
+            if (!way.isEmpty()) {
                 float want = (float) (Mth.atan2(dz, dx) * 57.29578) - 90;
                 turn(want, 14);
                 zza = Math.abs(Mth.wrapDegrees(want - getYRot())) < 50 ? (float) speed : 0;
                 jumping = horizontalCollision && onGround();
+                if (zza > 0) way.watch(this, speed);
             } else {
                 zza = 0;
                 jumping = false;

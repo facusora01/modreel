@@ -58,6 +58,11 @@ public final class Stage {
     private int takeTick;
     private volatile boolean taking;
     private Actor hudActor;
+    /** Ticks left to run unfilmed, or 0. */
+    private volatile int rehearsal;
+    private int filmedTicks;
+    /** The first thing that went wrong: the shot has failed. */
+    volatile String failure;
 
     Stage(ServerLevel level, Shot shot) {
         this.level = level;
@@ -94,8 +99,12 @@ public final class Stage {
 
     private void put(int x, int y, int z, BlockState state, int flags) {
         BlockPos pos = Film.ORIGIN.offset(x, y, z);
-        undo.putIfAbsent(pos, level.getBlockState(pos));
         level.setBlock(pos, state, flags);
+    }
+
+    /** Before any block of the level changes: remember it, for the end of the shot. */
+    public void changed(ServerLevel in, BlockPos pos) {
+        if (in == level && !undo.containsKey(pos)) undo.put(pos.immutable(), level.getBlockState(pos));
     }
 
     public void fill(int x1, int y1, int z1, int x2, int y2, int z2, BlockState state) {
@@ -309,10 +318,36 @@ public final class Stage {
         taking = true;
     }
 
+    /** Run the warmup and the whole take now, as fast as the server can, without rolling. */
+    void rehearse() {
+        filmedTicks = (int) Math.round(shot.seconds * 20);
+        rehearsal = shot.warmup + filmedTicks + 1;
+    }
+
+    public static boolean rehearsing() {
+        Stage s = current;
+        return s != null && s.rehearsal > 0;
+    }
+
+    void fail(String what) {
+        if (failure == null) failure = what;
+    }
+
     /** At the start of every locked server tick. */
     static void serverTick(MinecraftServer server) {
         Stage s = current;
         if (s == null) return;
+        if (s.rehearsal > 0) {
+            if (s.failure != null || s.rehearsal == 1) {
+                if (s.failure == null) {
+                    for (Actor a : s.actors) a.way.leftover(a);
+                    for (Puppet p : s.puppets) p.way.leftover(p.mob);
+                }
+                s.rehearsal = 0;
+                return;
+            }
+            if (--s.rehearsal <= s.filmedTicks) s.taking = true;
+        }
         try {
             if (s.taking) {
                 s.takeTick++;
@@ -324,6 +359,7 @@ public final class Stage {
             for (Puppet p : s.puppets) p.tick();
         } catch (RuntimeException e) {
             Film.LOG.error("shot script failed", e);
+            s.fail("shot script failed: " + e);
         }
     }
 

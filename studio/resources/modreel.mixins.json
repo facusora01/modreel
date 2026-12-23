@@ -6,7 +6,8 @@
   "mixins": [
     "MinecraftServerMixin",
     "ServerPlayerMixin",
-    "ServerLevelMixin"
+    "ServerLevelMixin",
+    "LevelMixin"
   ],
   "client": [
     "MinecraftMixin",
@@ -23,7 +24,8 @@
     "KeyboardHandlerMixin",
     "ToastMixin",
     "SkinMixin",
-    "RemotePlayerMixin"
+    "RemotePlayerMixin",
+    "InvisibleMixin"
   ],
   "injectors": {
     "defaultRequire": 1

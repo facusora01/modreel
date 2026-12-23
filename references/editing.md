@@ -55,7 +55,7 @@ Hold a caption for at least 1 s plus 0.3 s per word. Leave 0.3 s between two. Do
 
 **Time impacts from the data.** Each take writes `<shot>.sounds.json` with the second of each sound. Find the hit (`entity.player.hurt`) and put the stamp there. It moves a little each time you film, so check it again after the last take.
 
-Voices go on the captions: [voices.md](voices.md). Color and black bars: [look.md](look.md).
+Voices go on the captions: [voices.md](voices.md). Color and black bars: [look.md](look.md). Another font or color for the text: [type.md](type.md).
 
 ## Sound
 

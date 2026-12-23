@@ -2,8 +2,9 @@
 // YouTube thumbnail from a frame of a take: 16:9 crop, a light contrast/saturation lift and big Minecraft-font
 // text with outline, on one half of the frame. 1280x720 JPG under 2 MB.
 //   node thumb.mjs --project <root> --shot <name> --t <sec> --text "*WHO LET*\nHIM IN?" [--sub "Mod - Minecraft mod"]
-//        [--side right|left] [--crop x,y,w,h] [--scale n] --out file.jpg
+//        [--side right|left] [--crop x,y,w,h] [--scale n] [--edit file] --out file.jpg
 //   node thumb.mjs --selftest
+// The typography is the "title" one of the edit file (default tools/film/edit.json, if there is one).
 // *...* is the accent color, \n a new line. --crop is x,y,w,h in pixels of the take (the height is set to 16:9);
 // --scale forces the text scale (pixels per font pixel) instead of the largest that fits.
 import fs from 'node:fs';
@@ -12,7 +13,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from './lib.mjs';
-import { advOf, blit, loadFont, newCv, parseMarkup, pngRead, pngWrite, setProject, textCv, upscale, wrap } from './post.mjs';
+import { advOf, blit, dress, newCv, parseMarkup, pngRead, pngWrite, setProject, textCv, upscale, wrap } from './post.mjs';
 
 const W = 1280, H = 720;
 const MARGIN = 48;           // from the frame edge and from the middle line
@@ -23,18 +24,18 @@ const PITCH = 12;            // font pixels per text line, as textCv lays them o
  * The biggest scale at which `text` wraps into its half and, with `sub` under it, fits the height.
  * -> { s, lines, subS, subLines } or null when not even scale 2 fits.
  */
-export function fit(text, sub, adv, maxScale = 12) {
+export function fit(text, sub, adv, maxScale = 12, pitch = PITCH) {
   const availW = W / 2 - 2 * MARGIN, availH = BOTTOM - TOP;
   const lay = (str, s) => {
     const lines = wrap(parseMarkup(str), Math.floor(availW / s), adv);
     const wide = lines.some((l) => l.reduce((a, c) => a + adv(c.ch), 0) > Math.floor(availW / s));
     return wide ? null : lines;
   };
-  const height = (lines, s) => ((lines.length - 1) * PITCH + 16) * s;
-  for (let s = maxScale; s >= 2; s--) {
+  const height = (lines, s) => ((lines.length - 1) * pitch + pitch * 4 / 3) * s;
+  for (let s = maxScale; s >= Math.min(2, maxScale); s--) {
     const lines = lay(text, s);
     if (!lines || lines.length > 5) continue;
-    const subS = Math.max(3, Math.round(s / 3.5)), subLines = sub ? lay(sub, subS) : [];
+    const subS = Math.max(Math.round(36 / pitch), Math.round(s / 3.5)), subLines = sub ? lay(sub, subS) : [];
     if (!subLines) continue;
     if (height(lines, s) + (sub ? 24 + height(subLines, subS) : 0) <= availH) return { s, lines, subS, subLines };
   }
@@ -56,10 +57,15 @@ function make(o) {
   if (r.status !== 0) throw new Error('ffmpeg: ' + r.stderr.slice(-400));
   const img = pngRead(fs.readFileSync(tmp)), cv = { w: img.w, h: img.h, d: img.data };
 
-  const font = loadFont(o.jar), text = o.text.replace(/\\n/g, '\n'), sub = o.sub && o.sub.replace(/\\n/g, '\n');
-  const f = fit(text, sub, advOf(font));
+  const editFile = path.resolve(o.edit || path.join(o.project, 'tools/film/edit.json'));
+  if (o.edit && !fs.existsSync(editFile)) throw new Error('no edit file ' + editFile);
+  const type = fs.existsSync(editFile) ? JSON.parse(fs.readFileSync(editFile, 'utf8')).type : undefined;
+  const nl = (s) => s.replace(/\\n/g, '\n'), all = nl(o.text) + nl(o.sub || ''); // one font for both texts
+  const d = dress(type, 'title', all, path.dirname(editFile), o.jar, { outline: true }), font = d.font;
+  const up = (s) => (d.t.caps ? s.toUpperCase() : s), text = up(nl(o.text)), sub = o.sub && up(nl(o.sub));
+  const f = fit(text, sub, advOf(font), Math.round(84 / font.cap), font.pitch);
   if (!f) throw new Error('text does not fit even at scale 2: shorten it');
-  const sprite = (lines, s) => upscale(textCv(lines, font, { outline: true }), s);
+  const sprite = (lines, s) => upscale(textCv(lines, font, d.o), s);
   const parts = [sprite(f.lines, o.scale ? +o.scale : f.s)];
   if (sub) parts.push(sprite(f.subLines, f.subS));
   const total = parts.reduce((a, p) => a + p.h, 0) + (parts.length - 1) * 24;
@@ -94,7 +100,7 @@ function selftest() {
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { o } = parseArgs(process.argv.slice(2), ['project', 'shot', 't', 'text', 'sub', 'side', 'crop', 'scale', 'out', 'jar']);
+  const { o } = parseArgs(process.argv.slice(2), ['project', 'shot', 't', 'text', 'sub', 'side', 'crop', 'scale', 'out', 'jar', 'edit']);
   try {
     if (o.selftest) selftest();
     else {

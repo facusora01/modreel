@@ -24,6 +24,7 @@ The user chooses what the viewer should **feel**. Every decision serves that fee
 | `/modreel:episode` | A short film, or an episode of a mini series | [episode](skills/episode/SKILL.md) |
 | `/modreel:film` | Films or refilms single shots | [film](skills/film/SKILL.md) |
 | `/modreel:edit` | Recuts with the takes that exist | [edit](skills/edit/SKILL.md) |
+| `/modreel:type` | Lettering of captions and thumbnails, always 8-bit | [type](skills/type/SKILL.md) |
 | `/modreel:thumbnail` | 1280x720 thumbnail per language | [thumbnail](skills/thumbnail/SKILL.md) |
 | `/modreel:publish` | Titles, descriptions, tags, mod page text | [publish](skills/publish/SKILL.md) |
 

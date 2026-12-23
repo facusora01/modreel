@@ -15,7 +15,7 @@ Put `type` in the edit file. Every key is optional:
 
 | Key | Value |
 |---|---|
-| `font` | `minecraft` (default), `illager` (the runes of the game), or a `.ttf`/`.otf` file, relative to the edit file |
+| `font` | `minecraft` (default), `illager` (the runes of the game), or a `.ttf`/`.otf` file in `input` |
 | `color`, `accent` | `"#rrggbb"`: the text, and the words between `*asterisks*` |
 | `outline` | a color, or `false`. Titles, stamps and the end card have a dark one; `lower` has none |
 | `shadow` | `false` takes away the shadow of text without outline |
@@ -39,7 +39,7 @@ node <skill>/scripts/post.mjs --project <root> --specimen options.json --shot <n
 
 ## Fonts
 
-Font files go in `tools/film/fonts`. These are free (SIL Open Font License) and are pixel fonts. Get them from `https://github.com/google/fonts/tree/main/ofl/<folder>`:
+Font files go in `input/fonts`. These are free (SIL Open Font License) and are pixel fonts. Get them from `https://github.com/google/fonts/tree/main/ofl/<folder>`:
 
 | Font | Folder | Character |
 |---|---|---|

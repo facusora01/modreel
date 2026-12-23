@@ -166,6 +166,15 @@ Then, in your mod's repo:
 /modreel:plan trailer
 ```
 
+### Your files, and the videos
+
+`setup` adds two folders to your project:
+
+| Folder | What it is for |
+|---|---|
+| `input/` | Leave here what you want to use: `skins`, `voices`, `music`, `sounds`, `fonts` |
+| `output/` | The finished videos, GIFs and thumbnails. Previews are apart, in `output/preview` |
+
 ## Limits
 
 - Only Fabric and Minecraft 1.20.1 today. More versions, NeoForge and Forge are planned.
@@ -181,7 +190,7 @@ Then, in your mod's repo:
 | `references/` | How to write, direct, light, cut, score and publish |
 | `studio/` | The film engine for Minecraft, templates, and an empty project for stories |
 | `scripts/` | Setup, filming, editing, music and thumbnails. Node only, no packages |
-| [`examples/last-lamp`](examples/last-lamp) | The short film: its storyboard, edit and skin, and in `output/` the finished video and thumbnail |
+| [`examples/last-lamp`](examples/last-lamp) | The short film: its storyboard and edit, the skin in `input/`, and in `output/` the finished video and thumbnail |
 
 Sodium, Iris and the Complementary shaders are downloaded from Modrinth on the first run. Minecraft's sounds and fonts are read from your own installation. None of them are in this repo.
 

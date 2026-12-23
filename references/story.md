@@ -61,7 +61,7 @@ It must work as a tutorial in every tone: someone who never read the mod page un
 
 Continuity:
 
-- An actor's skin comes from the name, so the same name and the same `slim` always give the same skin. For a series, prefer one skin file per character in `tools/film/skins`. Tell characters apart by armor, item and movement too.
+- An actor's skin comes from the name, so the same name and the same `slim` always give the same skin. For a series, prefer one skin file per character in `input/skins`. Tell characters apart by armor, item and movement too.
 - Build each place in one shared Java method that every episode calls. Changes to a place (a burnt roof) are parameters of that method.
 - Put the episode in the shot names: `e01-door`, `e02-door`. Takes with the same name overwrite each other.
 

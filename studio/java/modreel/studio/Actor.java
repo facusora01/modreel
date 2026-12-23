@@ -185,13 +185,14 @@ public final class Actor extends ServerPlayer {
 
     // ------------------------------------------------------------------ looks
 
-    /** A 64x64 skin PNG from tools/film/skins; the slim flag of the actor still picks the model. */
+    /** A 64x64 skin PNG from input/skins; the slim flag of the actor still picks the model. */
     public Actor skin(String file) {
         if (!file.matches("[^/\\\\:]+") || file.contains("..")) {
-            throw new IllegalArgumentException("skin " + file + ": give only a file name from tools/film/skins");
+            throw new IllegalArgumentException("skin " + file + ": give only a file name from input/skins");
         }
         // the run dir is <repo>/run-film
-        Path path = FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize().resolveSibling("tools/film/skins").resolve(file);
+        Path path = FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize().resolveSibling("input/skins").resolve(file);
+        if (!Files.exists(path)) path = path.resolve("../../../tools/film/skins").normalize().resolve(file); // projects set up before input existed
         NativeImage image;
         try (InputStream in = Files.newInputStream(path)) {
             image = NativeImage.read(in);

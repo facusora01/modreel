@@ -13,6 +13,12 @@ export function parseArgs(argv, values = []) {
   return { o, rest };
 }
 
+/** A file the user gave, as the edit names it: next to the edit file, or in <project>/input (edits live in tools/film). */
+export function userFile(dir, rel) {
+  const own = path.resolve(dir, rel);
+  return fs.existsSync(own) ? own : path.resolve(dir, '../../input', rel);
+}
+
 export function readProps(file) {
   const p = {};
   if (fs.existsSync(file)) for (const l of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {

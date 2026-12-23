@@ -1,6 +1,6 @@
 // The typography of captions and thumbnails: "type" in the edit file. Always pixel text: a font file is drawn
 // small and cut to 1 bit per pixel, so any font comes out with hard, 8-bit edges.
-//   "type": { "font": "minecraft" | "illager" | file.ttf/.otf (relative to the edit file), "size" (font files: the
+//   "type": { "font": "minecraft" | "illager" | file.ttf/.otf (relative to <project>/input or to the edit file), "size" (font files: the
 //     height in pixels they were drawn for, found by itself when the font is a true pixel font, else 16), "bold", "italic", "caps", "spacing": extra pixels, "color", "accent",
 //     "outline": color | false, "shadow": false, "box": "#rrggbbaa" | false (lower only),
 //     "title" | "lower" | "stamp" | "end": { the same keys, for that style only } }
@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { userFile } from './lib.mjs';
 
 const STYLES = ['title', 'lower', 'stamp', 'end'];
 const FLAGS = ['bold', 'italic', 'caps'], COLORS = ['color', 'accent', 'outline', 'box'], NUMBERS = { size: [5, 32], spacing: [-1, 8] };
@@ -42,7 +43,7 @@ export function typeOf(type = {}, style = 'lower', dir = '.') {
   if (BUILT_IN.includes(t.font)) t.size = 8;
   else {
     if (!/\.(ttf|otf)$/i.test(t.font)) throw new Error(`unknown font "${t.font}", use ${BUILT_IN.join(', ')} or a .ttf/.otf file`);
-    t.font = path.resolve(dir, t.font);
+    t.font = userFile(dir, t.font);
     if (!fs.existsSync(t.font)) throw new Error('font not found: ' + t.font);
     t.size ??= nativeSize(t.font);
   }

@@ -7,7 +7,8 @@
 // (for --gif, pass --vertical to get that takes dir).
 // Music: "music": [{ "score": name | "file": audio, from, to, gain, fadeIn, fadeOut, loop, start (file only) }].
 // Scores live in "scores" (object, or path of a JSON file; format in music.mjs). Without music the normalised
-// game sounds are also saved as <name>-audio.wav. Paths are relative to the edit file.
+// game sounds are also saved as <name>-audio.wav. Paths of the user's files are relative to
+// <project>/input, or to the edit file.
 // Voices: a caption may have "voice": audio file, or { "en": file, "es": file } (missing language: en, else none),
 // plus "voiceGain" (1) and "voicePan" (0). It starts with the caption; without "d" the caption lasts the voice
 // + 0.3 s; without text nothing is drawn. Music and game sounds duck under it. Per-language voices give one mix
@@ -30,7 +31,7 @@ import zlib from 'node:zlib';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { INST, score, noteName } from './music.mjs';
-import { readProps } from './lib.mjs';
+import { readProps, userFile } from './lib.mjs';
 import { fontFor, paint, rgba, typeOf } from './type.mjs';
 
 let ROOT = process.cwd(); // the mod repo; main() sets it from --project
@@ -493,7 +494,7 @@ function loadMusic(edit, dir) {
   return (edit.music || []).map((m) => {
     const e = musicEntry(m, scores);
     if (e.file === undefined) return e;
-    const f = path.resolve(dir, e.file);
+    const f = userFile(dir, e.file);
     if (!fs.existsSync(f)) throw new Error('music file not found: ' + f);
     const pcm = decode(f, e.start);
     if (!pcm.length) throw new Error(`no audio in ${f} after start ${e.start || 0}s`);
@@ -571,7 +572,7 @@ function normalise(raw, norm) {
 function loadVoices(caps, dir, langs) {
   const cache = new Map();
   const load = (rel) => {
-    const f = path.resolve(dir, rel);
+    const f = userFile(dir, rel);
     if (!cache.has(f)) {
       if (!fs.existsSync(f)) throw new Error('voice file not found: ' + f);
       const pcm = decode(f);
@@ -588,7 +589,7 @@ function loadVoices(caps, dir, langs) {
 }
 
 // -> { lang: normalised wav }, one mix shared by all languages unless `perLang`
-function buildAudio(edit, tl, takes, work, A, music, { langs, perLang, caps, voices }) {
+function buildAudio(edit, tl, takes, work, A, music, { langs, perLang, caps, voices, dir }) {
   const len = tl.total, n = Math.round(len * SR), sfx = new Float32Array(n * 2), mute = edit.mute || [];
   const strip = (s) => (s || '').replace(/^minecraft:/, '');
   let count = 0;
@@ -610,6 +611,12 @@ function buildAudio(edit, tl, takes, work, A, music, { langs, perLang, caps, voi
   }
   for (const x of edit.extraSounds || []) {
     const i = clipIndex(tl, x.clip);
+    if (i < 0) throw new Error('extraSounds clip not found: ' + x.clip);
+    if (/\.\w{2,4}$/.test(x.file) && !samples.has(x.file)) { // a file of the user, not one of the game's
+      const f = userFile(dir, x.file);
+      if (!fs.existsSync(f)) throw new Error('sound file not found: ' + f);
+      samples.set(x.file, decode(f));
+    }
     place(x.file, tl.clips[i].start + x.t, (x.volume ?? 1) * (edit.sfxGain ?? 1), x.pitch ?? 1, x.pan);
   }
   const mus = new Float32Array(n * 2);
@@ -889,7 +896,7 @@ function main() {
   const t0 = Date.now();
   const voices = loadVoices(caps, path.dirname(editFile), langs);
   const music = loadMusic(edit, path.dirname(editFile));
-  const audio = buildAudio(edit, tl, takes, work, findAssets(opt.assets), music, { langs, perLang, caps, voices });
+  const audio = buildAudio(edit, tl, takes, work, findAssets(opt.assets), music, { langs, perLang, caps, voices, dir: path.dirname(editFile) });
   if (opt['audio-only']) return log('audio at', [...new Set(Object.values(audio))].join(', '));
   const files = renderVideo(edit, tl, audio, { takes, out, work, langs, caps, voices, dir: path.dirname(editFile), jar: opt.jar, preview: opt.preview, nvenc: opt.nvenc });
   const el = (Date.now() - t0) / 1000;

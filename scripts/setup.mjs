@@ -56,6 +56,11 @@ export function setup(project, o = {}) {
     console.log('wired  ', path.relative(d.root, d.gradle));
   }
 
+  // where the user leaves files, and where the videos come out
+  for (const k of ['skins', 'voices', 'music', 'sounds', 'fonts']) fs.mkdirSync(path.join(d.root, 'input', k), { recursive: true });
+  fs.mkdirSync(path.join(d.root, 'output'), { recursive: true });
+  keep(path.join(d.root, 'input/README.md'), () => fs.readFileSync(path.join(SKILL, 'input.md'), 'utf8'), 'input/ (your skins, voices, music, sounds and fonts) and output/');
+
   const gi = path.join(d.root, '.gitignore'), cur = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8') : '';
   const add = ['run-film', 'output'].filter((x) => !new RegExp(`^/?${x}/?\\s*$`, 'm').test(cur));
   if (add.length) {
@@ -90,6 +95,7 @@ function selftest() {
   console.log = () => {};
   try { setup(tmp); setup(tmp); } finally { console.log = log; }
   assert.equal(fs.readFileSync(ign, 'utf8'), 'build/\nrun-film/\n/output/\n');
+  assert.ok(fs.existsSync(path.join(tmp, 'input/voices')) && fs.existsSync(path.join(tmp, 'output')));
   fs.rmSync(tmp, { recursive: true });
   console.log('selftest ok');
 }

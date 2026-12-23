@@ -1,6 +1,7 @@
 package modreel.studio.mixin;
 
 import modreel.studio.Clock;
+import modreel.studio.Film;
 import modreel.studio.Recorder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -16,6 +17,12 @@ abstract class MinecraftMixin {
     @Inject(method = "tick", at = @At("HEAD"))
     private void film$lockstep(CallbackInfo ci) {
         Clock.clientTick((Minecraft) (Object) this);
+    }
+
+    /** The studio's own step, after the game's. */
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void film$tick(CallbackInfo ci) {
+        Film.clientTick((Minecraft) (Object) this);
     }
 
     /** A screen must never pause the game: the film clock needs the server. */

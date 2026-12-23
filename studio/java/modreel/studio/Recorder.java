@@ -54,6 +54,10 @@ public final class Recorder {
     private Recorder() {
     }
 
+    static int soundCount() {
+        return sounds.size();
+    }
+
     static boolean finished() {
         return finished;
     }
@@ -130,6 +134,9 @@ public final class Recorder {
                 finished = true;
             }
         }
+        Stage stage = Stage.current;
+        String wrong = stage == null ? null : Film.reel.frame(stage, k);
+        if (wrong != null) stage.fail(wrong);
         count++;
         if (k >= (stills == null ? total - 1 : lastStill)) finished = true;
     }

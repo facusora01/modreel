@@ -377,6 +377,7 @@ public final class Stage {
         for (Entity e : level.getEntities(EntityTypeTest.forClass(Entity.class), x -> !(x instanceof Player))) e.discard();
         undo.forEach((pos, state) -> level.setBlock(pos, state, 2 | 16));
         forced.forEach(c -> level.setChunkForced(c.x, c.z, false));
+        Film.reel.cleared(level);
     }
 
     /** Top solid surface at a relative column, as a relative y (first air above the ground). */

@@ -4,11 +4,8 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
-import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.protocol.game.ClientboundPingPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -18,7 +15,8 @@ import net.minecraft.server.level.ServerPlayer;
  * answers with a marker packet, and the client drains its packets up to that marker before it ticks.
  */
 public final class Clock {
-    public static final ResourceLocation SYNC = new ResourceLocation("modreel_studio", "sync");
+    /** The marker is a vanilla ping with an id from here to here + 0xFFFFFF; PingMixin takes it. */
+    public static final int MARKER = 0x6D000000;
 
     public static volatile boolean rolling;
     public static int fps = 60;
@@ -38,7 +36,7 @@ public final class Clock {
     }
 
     public static void start() {
-        if (fps % 20 != 0) throw new IllegalStateException("fps must be a multiple of 20");
+        if (fps < 40 || fps % 20 != 0) throw new IllegalStateException("fps must be a multiple of 20, at least 40");
         base = System.nanoTime();
         frame = -1;
         partial = 0;
@@ -114,8 +112,6 @@ public final class Clock {
         acquired = false;
         ServerPlayer player = Film.localPlayer(server);
         if (player == null) return;
-        FriendlyByteBuf buf = PacketByteBufs.create();
-        buf.writeInt(++sent);
-        ServerPlayNetworking.send(player, SYNC, buf);
+        player.connection.send(new ClientboundPingPacket(MARKER + ++sent));
     }
 }

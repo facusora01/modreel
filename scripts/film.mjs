@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { detect, findJdk17, parseArgs } from './lib.mjs';
+import { detect, findJdk, javaFor, parseArgs } from './lib.mjs';
 import { duration, sheet } from './sheet.mjs';
 import { decide, listShots, readRecords, recordFile, watch } from './takes.mjs';
 
@@ -19,12 +19,47 @@ export const HARMLESS = /Unknown variable:|Realms/;
 export const RELEVANT = /\bERROR\b|Exception|FAILED|What went wrong|film failed|lockstep timeout|error:|[\])] shot .*(setup|rolling|done|rehearsal|warning:|goes around|FAILED)|\.mp4 done/;
 export const keep = (line) => RELEVANT.test(line) && !HARMLESS.test(line);
 
+/** The port of the engine that is installed must be the one of the module that is going to run. */
+export function installedPort(d) {
+  const file = path.join(d.root, 'tools/film/port.json');
+  if (!fs.existsSync(file)) throw new Error('no tools/film/port.json: run setup.mjs');
+  const port = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (port.loader !== d.loader || port.mc !== d.mc) {
+    throw new Error(`the studio installed here is for ${port.loader}-${port.mc}, this module is ${d.loader}-${d.mc}: run setup.mjs again`);
+  }
+  return port;
+}
+
+/** Runs gradle in the mod's repo with the right Java. Every line goes to run-film/<logName> and to onLine. */
+export async function gradle(d, args, onLine, logName = 'film.log') {
+  const win = process.platform === 'win32', gw = path.join(d.root, win ? 'gradlew.bat' : 'gradlew');
+  if (!fs.existsSync(gw)) throw new Error('no gradle wrapper at ' + gw);
+  const jdk = findJdk(javaFor(d.mc));
+  fs.mkdirSync(path.join(d.root, 'run-film'), { recursive: true });
+  const log = fs.createWriteStream(path.join(d.root, 'run-film', logName));
+  console.log(`gradle ${args.join(' ')} (JDK ${jdk})`);
+  const p = spawn(win ? `"${gw}"` : gw, args, { cwd: d.root, shell: win, env: { ...process.env, JAVA_HOME: jdk } });
+  const feed = () => { // each stream keeps its own half line
+    let tail = '';
+    return (b) => {
+      log.write(b);
+      const lines = (tail + b).split(/\r?\n/);
+      tail = lines.pop();
+      lines.forEach(onLine);
+    };
+  };
+  p.stdout.on('data', feed()); p.stderr.on('data', feed());
+  const code = await new Promise((r) => p.on('close', r));
+  log.end();
+  console.log('exit code', code);
+  return code;
+}
+
 async function main() {
   const { o, rest } = parseArgs(process.argv.slice(2), ['project', 'module']);
   if (!o.project || !(rest[0] || o.list)) throw new Error('usage: node film.mjs --project <repo root> <shot,shot|all> [--draft] [--vertical] [--force] [--list] [--module fabric]');
-  const d = detect(o.project, o.module), win = process.platform === 'win32';
-  const gw = path.join(d.root, win ? 'gradlew.bat' : 'gradlew');
-  if (!fs.existsSync(gw)) throw new Error('no gradle wrapper at ' + gw);
+  const d = detect(o.project, o.module);
+  installedPort(d);
   const takes = path.join(d.root, o.vertical ? 'run-film/film-vertical' : 'run-film/film'), t0 = Date.now() - 1000;
   const src = listShots(path.join(d.dir, 'src/film/java'), ['input/skins', 'tools/film/skins'].map((s) => path.join(d.root, s)));
   const known = src.filter((s) => s.name !== null), unknown = !known.length || known.length < src.length;
@@ -49,27 +84,13 @@ async function main() {
     if (hash && fs.existsSync(v) && fs.statSync(v).mtimeMs >= t0) fs.writeFileSync(recordFile(takes, name), JSON.stringify({ hash, draft: !!o.draft }));
   });
   const args = [d.task, '--console=plain', ...(names ? [`-Pshots=${names.join(',')}`] : []), ...(o.draft ? ['-Pdraft'] : []), ...(o.vertical ? ['-Pvertical'] : [])];
-  fs.mkdirSync(path.join(d.root, 'run-film'), { recursive: true });
-  const log = fs.createWriteStream(path.join(d.root, 'run-film/film.log'));
-  console.log(`gradle ${args.join(' ')} (JDK ${findJdk17()})`);
-  const p = spawn(win ? `"${gw}"` : gw, args, { cwd: d.root, shell: win, env: { ...process.env, JAVA_HOME: findJdk17() } });
-  let tail = '';
   const failed = new Set();
-  const feed = (b) => {
-    log.write(b);
-    const lines = (tail + b).split(/\r?\n/);
-    tail = lines.pop();
-    lines.forEach(record);
-    for (const l of lines) {
-      const bad = /[\])] shot (.+?): FAILED /.exec(l);
-      if (bad) failed.add(bad[1]);
-      if (keep(l)) console.log(l.replace(/^\[[^\]]*\]\s*/, '').slice(0, 600));
-    }
-  };
-  p.stdout.on('data', feed); p.stderr.on('data', feed);
-  const code = await new Promise((r) => p.on('close', r));
-  log.end();
-  console.log('exit code', code);
+  const code = await gradle(d, args, (l) => {
+    record(l);
+    const bad = /[\])] shot (.+?): FAILED /.exec(l);
+    if (bad) failed.add(bad[1]);
+    if (keep(l)) console.log(l.replace(/^\[[^\]]*\]\s*/, '').slice(0, 600));
+  });
 
   const shots = fs.existsSync(takes)
     ? fs.readdirSync(takes).filter((f) => f.endsWith('.mp4') && fs.statSync(path.join(takes, f)).mtimeMs >= t0).map((f) => f.slice(0, -4)) : [];

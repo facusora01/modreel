@@ -1,6 +1,6 @@
 // An empty Fabric mod: the place where a story with no mod of its own is filmed.
 plugins {
-    id 'fabric-loom' version '1.7.4'
+    id 'fabric-loom'
 }
 
 dependencies {
@@ -12,5 +12,5 @@ dependencies {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    options.release = 17
+    options.release = java_version as int
 }

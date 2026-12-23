@@ -1,0 +1,2 @@
+# ports are applied with git apply to LF sources
+*.patch text eol=lf

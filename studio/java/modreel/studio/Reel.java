@@ -3,11 +3,12 @@ package modreel.studio;
 import java.util.List;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
 
 /**
- * The mod's storyboard: the `modreel` entrypoint in modreel_studio's fabric.mod.json. The engine knows no mod classes;
+ * The mod's storyboard, named to the engine by -Dfilm.reel (film.gradle). The engine knows no mod classes;
  * everything mod specific goes through here or through the shots' own code.
  */
 public interface Reel {
@@ -18,6 +19,15 @@ public interface Reel {
 
     default long seed() {
         return 20260101L;
+    }
+
+    /** After each filmed frame, on the client thread: what is wrong with it, which fails the shot, or null. */
+    default String frame(Stage stage, int frame) {
+        return null;
+    }
+
+    /** The set of a shot (or of its rehearsal) is gone and its blocks are back. */
+    default void cleared(ServerLevel level) {
     }
 
     /** After an animal has joined the level (the mod has had its say when it joined). */

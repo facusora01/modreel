@@ -1,0 +1,12 @@
+# modreel studio as a dev mod on NeoForge 1.20.5 and newer
+modLoader="lowcodefml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="modreel_studio"
+version="0.0.0"
+displayName="modreel studio"
+
+[[mixins]]
+config="modreel.mixins.json"

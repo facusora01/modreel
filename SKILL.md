@@ -32,7 +32,7 @@ If you got here without a command, pick the row that fits the request, read its 
 
 When something looks wrong on film, read [pitfalls.md](references/pitfalls.md) before you debug. Most of it has happened before.
 
-A full worked example is in [examples/babyneeds](examples/babyneeds): one set, 16 takes, the edit. It is a comedy. Copy its technique, not its tone.
+A full worked example is in [examples/last-lamp](examples/last-lamp): the storyboard of a short film, its edit and a skin. Copy its technique, not its tone.
 
 ## Rules
 

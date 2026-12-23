@@ -6,7 +6,7 @@ Read this only when the user wants something funny. The rest of the script is in
 
 **Teach first, then break it.** The first two thirds are short, clear lessons in a calm tone. The last third is one gag that uses what the viewer has just learned. The gag is funny because the rules are already known.
 
-In the BabyNeeds trailer, seven calm lessons about feeding farm animals are followed by one pig that rolls in mud, sneaks past the farmer, walks all over the house and sits on the bed.
+An example, from the trailer of a farming mod: seven calm lessons about feeding farm animals are followed by one pig that rolls in mud, sneaks past the farmer, walks all over the house and sits on the bed.
 
 ## Find the gag
 

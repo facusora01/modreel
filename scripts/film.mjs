@@ -26,7 +26,7 @@ async function main() {
   const gw = path.join(d.root, win ? 'gradlew.bat' : 'gradlew');
   if (!fs.existsSync(gw)) throw new Error('no gradle wrapper at ' + gw);
   const takes = path.join(d.root, o.vertical ? 'run-film/film-vertical' : 'run-film/film'), t0 = Date.now() - 1000;
-  const src = listShots(path.join(d.dir, 'src/film/java'), path.join(d.root, 'tools/film/skins'));
+  const src = listShots(path.join(d.dir, 'src/film/java'), ['input/skins', 'tools/film/skins'].map((s) => path.join(d.root, s)));
   const known = src.filter((s) => s.name !== null), unknown = !known.length || known.length < src.length;
   let names = rest[0]?.split(',');
   if (!names || rest[0] === 'all') {

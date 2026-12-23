@@ -97,7 +97,7 @@ const javaFiles = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { recursive
   .map((f) => String(f).replaceAll('\\', '/')).filter((f) => f.endsWith('.java') && !f.startsWith('modreel/studio/'))
   .sort().map((f) => path.join(dir, f));
 
-/** The shots of the film sources in `src` -> [{ name, hash }]; name null: not a literal, so it cannot be told apart. */
+/** The shots of the film sources in `src` (`skins`: one folder or several) -> [{ name, hash }]; name null: not a literal, so it cannot be told apart. */
 export function listShots(src, skins) {
   const all = [];
   for (const f of javaFiles(src)) {
@@ -108,7 +108,9 @@ export function listShots(src, skins) {
   const listing = (m) => m.kind === 'method' && m.names[0] === 'shots';
   const byName = new Map();
   for (const m of all) if (!listing(m)) for (const n of m.names) byName.set(n, [...(byName.get(n) || []), m]);
-  const skinFiles = fs.existsSync(skins) ? fs.readdirSync(skins).sort() : [];
+  const skinAt = {}; // name -> path; the first folder wins
+  for (const d of [skins].flat()) if (fs.existsSync(d)) for (const f of fs.readdirSync(d)) skinAt[f] ??= path.join(d, f);
+  const skinFiles = Object.keys(skinAt).sort();
   const common = all.filter((m) => m.common || (m.kind === 'method' && HOOKS.includes(m.names[0])));
 
   const hash = (roots) => {
@@ -130,7 +132,7 @@ export function listShots(src, skins) {
     }
     const h = createHash('sha1');
     for (const s of [...new Set(queue.map((t) => t.join(' ')))].sort()) h.update(s + '\0');
-    for (const f of [...used].sort()) h.update(f + '\0').update(fs.readFileSync(path.join(skins, f)));
+    for (const f of [...used].sort()) h.update(f + '\0').update(fs.readFileSync(skinAt[f]));
     return h.digest('hex');
   };
 

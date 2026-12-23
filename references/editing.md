@@ -55,6 +55,8 @@ The feeling sets the pace ([story.md](story.md)). These numbers are for a mod tr
 
 Hold a caption for at least 1 s plus 0.3 s per word. Leave 0.3 s between two. Do not cover the action or the feet.
 
+**The user's own sound effects** are in `input/sounds`: `"extraSounds": [{"clip": "open", "t": 1.2, "file": "sounds/door.wav", "volume": 0.8}]`. `t` is seconds from the start of the clip. A game sound works too: `"file": "minecraft:mob/pig/say1"`.
+
 **Time impacts from the data.** Each take writes `<shot>.sounds.json` with the second of each sound. Find the hit (`entity.player.hurt`) and put the stamp there. It moves a little each time you film, so check it again after the last take.
 
 Voices go on the captions: [voices.md](voices.md). Color and black bars: [look.md](look.md). Another font or color for the text: [type.md](type.md).

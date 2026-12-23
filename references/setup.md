@@ -21,7 +21,9 @@ Both layouts work: a mod with `src/main` at the root, and a multi-loader repo wi
 
 The first run downloads Sodium, Iris and Complementary Reimagined from Modrinth into `run-film`. They are not redistributed.
 
-Skins of the characters go in `tools/film/skins`, voices in `tools/film/voices`.
+**The user's files go in `input/`**: `skins`, `voices`, `music`, `sounds` and `fonts`, which setup creates. The edit names them from there, as in `voices/ana-01.wav`. Look in that folder before you write a plan, and use what is there. Tell the user to leave their files there, never in `tools/film`. If the mod's repo is public, warn them that Git commits the folder.
+
+Three places, never mixed: `input/` is the user's, `output/` is finished, `run-film/` and `tools/film/` are work.
 
 ## Wire the mod in
 

@@ -45,7 +45,7 @@ new Shot("floor", 10, GOLDEN, s -> {            // name, seconds, time of day
 
 ## Characters
 
-- **Skin**: a 64x64 PNG of the user in `tools/film/skins`. `slim` must match the arms of the skin. Without a file, the actor gets a skin of the game that depends on the name. Ask whose skin it is before you publish a video with it.
+- **Skin**: a 64x64 PNG of the user in `input/skins`. `slim` must match the arms of the skin. Without a file, the actor gets a skin of the game that depends on the name. Ask whose skin it is before you publish a video with it.
 - **Sit**: `sit(0.5)` on a slab or a stair, `sit(0)` on the ground. The number is the height of the seat in the block where the actor stands.
 - **Lie** is for a fallen or resting body: the feet point to where the actor was looking. **Sleep** needs a bed at that block, and works by day.
 - `walkTo` and `path` make a sitting or lying actor stand up first. A crawling one goes on crawling until `stand()`.

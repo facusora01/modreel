@@ -3,7 +3,7 @@
 There are no ready-made tunes. Settle the music in the plan, and ask the user which one they want:
 
 1. **Composed for this video.** The user describes it, and you write a score for Minecraft's note blocks. It sounds like the game, and it brings no copyright claims.
-2. **A file of the user.** Ask them to confirm that they have the rights for the site where the video goes. Never look for a song yourself, and never use Minecraft's soundtrack without that confirmation.
+2. **A file of the user**, in `input/music`. Ask them to confirm that they have the rights for the site where the video goes. Never look for a song yourself, and never use Minecraft's soundtrack without that confirmation.
 3. **None.** The user adds it in postproduction. Leave `music` empty: the render also writes `<name>-audio.wav`, with only the game's sounds.
 
 If the user has already said it, do not ask again. If they want an orchestra or a singer, say that note blocks cannot do it and offer option 2.
@@ -25,7 +25,7 @@ Write the score in the edit file. A series can share one file: `"scores": "serie
 },
 "music": [
   {"score": "chase", "from": "start", "to": "reveal", "gain": 0.5, "fadeOut": 0.03},
-  {"file": "song.mp3", "start": 12.5, "from": "reveal", "to": "end", "gain": 0.5}
+  {"file": "music/song.mp3", "start": 12.5, "from": "reveal", "to": "end", "gain": 0.5}
 ]
 ```
 

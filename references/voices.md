@@ -3,7 +3,7 @@
 The skill does not make voices. The user brings the audio files: recorded, or made with any tool they like. With no files, dialogue stays as text.
 
 1. **Write the lines in the plan**, numbered, one file each: `ana-01`, `ana-02`. Give the user that list with who speaks, the feeling of each line, and its length in the picture.
-2. The files go in `tools/film/voices/`. Any format that ffmpeg reads works. Ask the user to confirm that they may use the voice, if it is another person's or a copy of one.
+2. The files go in `input/voices/`. Any format that ffmpeg reads works. Ask the user to confirm that they may use the voice, if it is another person's or a copy of one.
 3. **Put each line on its caption** in the edit file:
 
 ```json

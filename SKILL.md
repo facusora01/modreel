@@ -43,7 +43,8 @@ A full worked example is in [examples/last-lamp](examples/last-lamp): the storyb
 5. **Look at every take.** Nothing counts as done until you have opened its contact sheet with Read. An exit code of 0 says nothing about a black picture or an empty set.
 6. **You cannot hear.** Say so. Check loudness and timing with numbers, and let the user hear a composed score before the final render ([music.md](references/music.md)).
 7. **A bug on film is a bug in the mod** until you prove it is the studio's. Fix it in the mod, with a test, in its own commit. Do not hide it with a cut.
-8. **Publishing needs the user's yes** for that video and that site. Uploading is public.
+8. **Never below 30 frames per second**, in anything that moves: videos are 60, previews too, and GIFs or web clips at least 30. When a file is too big, make the picture smaller or the clip shorter, never the frame rate lower. Contact sheets are still pictures and do not count.
+9. **Publishing needs the user's yes** for that video and that site. Uploading is public.
 
 ## Files of a video
 

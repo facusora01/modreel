@@ -56,6 +56,10 @@ new Shot("floor", 10, GOLDEN, s -> {            // name, seconds, time of day
 - **One set for the whole video.** Place everything so that shots connect: the mud is in front of the house door, the garden has its back to both.
 - Pick the spot with the scan (`-Pscan`): flat land, a nice skyline, no village. `flatten` blends the edges into the terrain.
 - Light floors show dark marks, and dark floors hide them. Choose blocks for what they must reveal.
+- **Every shot is rehearsed before it is filmed**: setup and timeline run once without a picture, then the set is built again. If someone cannot reach a point or gets stuck, the shot is not filmed and `film.mjs` says who, where and which block is in the way. Correct that and film that shot again.
+- A walk that is blocked goes around by itself, and the log says `goes around`. Look at the sheet: the new way may leave the frame. If it does, write the points yourself.
+- The way is planned when `walkTo` or `path` starts, with the blocks of that moment. Open a door first. A walker does not avoid fire or lava.
+- Because everything runs twice, reset in `setup` any static field, scoreboard or mod state that the shot changes.
 - Keep walking lanes one block wider than the mob. Keep full blocks away from tight turns: mobs step up on them.
 - Leave the ground bare where a camera is low. Grass and fences right in front of the lens ruin more shots than anything else.
 - Dress it: lanterns on posts, a crop patch, a hay bale, a window with a view. Thirty blocks of detail make it look like a place.

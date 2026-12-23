@@ -5,7 +5,7 @@ Plans, editing, music, captions and thumbnails work for every version. Only the 
 | Port | Shaders |
 |---|---|
 | Fabric 1.20.1 | Sodium, Iris |
-| Fabric 1.21.1 to 1.21.8, 1.21.10 | Sodium, Iris. On 1.21.5 Sodium is a beta: there is no release |
+| Fabric 1.21.1 to 1.21.8, 1.21.10, 1.21.11 | Sodium, Iris. On 1.21.5 Sodium is a beta: there is no release |
 | NeoForge 1.21.1 to 1.21.8, 1.21.10 | Sodium, Iris. Betas on 1.21.2 (both) and 1.21.5 (Sodium) |
 | NeoForge 1.21, 1.21.9 | None: there is no Sodium and Iris pair for them |
 | Forge 1.20.1 | Embeddium, Oculus. Lightning bolts look fainter than on Fabric |

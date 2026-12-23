@@ -49,8 +49,9 @@ new Shot("floor", 10, GOLDEN, s -> {            // name, seconds, time of day
 
 ## Camera
 
-- One slow move per shot. Push in for a feeling, pull out to reveal, orbit to show a thing. Two or three keys are enough.
-- Keep the camera at the height of the subject: 0.5 to 1.5 for animals. Looking down makes them toys.
+- Choose the height for the feeling: below the eyes makes a subject powerful, level makes it equal, above makes it small or lost.
+- One slow move per shot, or none. A still camera makes the viewer wait. Push in for a feeling, pull out to reveal, orbit to show a thing. Two or three keys are enough.
+- Keep the camera at the height of the subject: 0.5 to 1.5 for animals. Looking down makes them toys, so do it only on purpose.
 - Fov 38 to 46 for faces, 50 to 58 for rooms and landscapes.
 - Put the subject on a third, with room in the direction it looks. Leave the bottom fifth free for captions.
 - Use `follow` for anything fast. Smooth time 0.2 s for a charge, 0.5 s for a walk. Keyed pans miss moving mobs.
@@ -59,7 +60,7 @@ new Shot("floor", 10, GOLDEN, s -> {            // name, seconds, time of day
 
 ## Light
 
-Early morning (1200) for calm lessons, noon (4000) for action, afternoon (9800 to 11300) for the comic part, sunset (12000) for the end card. Keep the sun behind or beside the camera. Interiors need a window behind the subject and one or two lanterns.
+The hour is the strongest tool for the feeling. Early morning (1200): calm, a beginning. Noon (4000): action, clarity. Afternoon (9800 to 11300): warmth, memory. Sunset (12000): an ending, something epic. Night (15000 to 18000): fear, loneliness; it needs a lantern or a fire near the subject, or the picture is black. Film one draft of each night shot first. The engine always sets a clear sky. Keep the sun behind or beside the camera. Interiors need a window behind the subject and one or two lanterns.
 
 ## Movement that looks alive
 

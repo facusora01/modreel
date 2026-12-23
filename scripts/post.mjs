@@ -133,8 +133,13 @@ export function resolveTime(v, tl, isEnd) {
   const c = isEnd ? cs[cs.length - 1] : cs[0];
   return (isEnd ? c.start + c.dur : c.start) + (m[2] ? +m[2] : 0);
 }
-// a volume over 1 only carries a sound further (thunder is 10000), it does not make it louder
-export const sfxLevel = (e) => Math.min(1, e.volume ?? 1) * (e.gain ?? 1);
+// The gain in the log is already volume x distance. Without it: a volume over 1 (thunder is 10000) only carries further.
+// `levels` ({ event or file prefix: factor }) corrects single sounds, the longest prefix wins
+export const sfxLevel = (e, levels = {}) => {
+  const strip = (s) => (s || '').replace(/^minecraft:/, '');
+  const k = Object.keys(levels).filter((p) => strip(e.event).startsWith(strip(p)) || strip(e.file).startsWith(strip(p))).sort((a, b) => b.length - a.length)[0];
+  return (e.gain ?? Math.min(1, e.volume ?? 1)) * (k === undefined ? 1 : levels[k]);
+};
 const clipIndex = (tl, ref) => (typeof ref === 'number' ? ref : tl.clips.findIndex((c) => c.shot === ref));
 
 // "Hola *mundo*" -> [{ch, acc}]
@@ -599,7 +604,7 @@ function buildAudio(edit, tl, takes, work, A, music, { langs, perLang, caps, voi
     for (const e of js) {
       const t = mapTime(c, e.t);
       if (t === undefined || mute.some((m) => strip(e.event).startsWith(strip(m)) || strip(e.file).startsWith(strip(m)))) continue;
-      place(e.file, t, sfxLevel(e) * (edit.sfxGain ?? 1), e.pitch ?? 1, e.pan);
+      place(e.file, t, sfxLevel(e, edit.levels) * (edit.sfxGain ?? 1), e.pitch ?? 1, e.pan);
     }
   }
   for (const x of edit.extraSounds || []) {
@@ -753,7 +758,8 @@ function selftest() {
   assert.equal(resolveTime('b', tl, false), 1.5);
   assert.equal(resolveTime('b+1', tl, false), 2.5);
   assert.equal(resolveTime('b', tl, true), 3.5);
-  assert.deepEqual([sfxLevel({ volume: 10000, gain: .5 }), sfxLevel({ volume: .5, gain: .5 }), sfxLevel({})], [.5, .25, 1]);
+  assert.deepEqual([sfxLevel({ volume: 10000, gain: .5 }), sfxLevel({ volume: .5, gain: .2 }), sfxLevel({ volume: 10000 }), sfxLevel({})], [.5, .2, 1, 1]);
+  assert.equal(sfxLevel({ event: 'minecraft:entity.pig.step', gain: 1 }, { 'entity.pig': .5, 'entity.pig.step': .1, block: 3 }), .1);
   assert.equal(clampPitch(0.1), .5); assert.equal(clampPitch(3), 2); assert.equal(clampPitch(1.2), 1.2);
   const adv = () => 6, lines = (t, w) => wrap(parseMarkup(t), w, adv).map((l) => l.map((c) => c.ch).join(''));
   assert.deepEqual(lines('uno dos tres cuatro', 24), ['uno', 'dos', 'tres', 'cuatro']);

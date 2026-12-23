@@ -60,6 +60,7 @@ Voices go on the captions: [voices.md](voices.md). Color and black bars: [look.m
 ## Sound
 
 - The game's own sounds come from the sound log, with position and distance. They sell the reality, so keep them louder than the music.
+- `"levels": {"entity.lightning_bolt": 0.3, "weather.rain": 1.5}` turns single sounds down or up, by the start of the event name in the sound log. Turn thunder down: it is so loud that the rest of the video sounds silent. `mute` takes sounds away.
 - `speed` clips drop their sounds. That is right: a fast herd is noise.
 - Music is composed for the video, comes from a file of the user, or is left out: [music.md](music.md).
 - Final loudness near -15 LUFS. The script does it.

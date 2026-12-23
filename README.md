@@ -118,7 +118,7 @@ Or use your own words with `/modreel`.
 1. **Plan.** Claude reads your mod, or your premise, and writes the script. You approve it.
 2. **Film drafts.** Minecraft opens and rehearses each scene, so nobody gets stuck behind a wall on film. Then it films it. Claude checks a contact sheet of every take, like the one below, and films again only the shots that went wrong.
 3. **Preview.** You watch a quick cut and say what to change.
-4. **Final.** Everything is filmed in full quality and rendered, one file per language.
+4. **Final.** Everything is filmed in full quality and rendered, one file per language, in the `output` folder of your project.
 
 <div align="center">
 <img src="docs/media/sheet.jpg" width="720" alt="Contact sheet: twelve frames of one take">

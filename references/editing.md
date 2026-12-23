@@ -33,6 +33,8 @@ node <skill>/scripts/post.mjs --project <root> --edit tools/film/<name>.json   a
 node <skill>/scripts/post.mjs --project <root> --gif <shot> <in> <out> name.gif
 ```
 
+All of them write to `<root>/output`.
+
 ## Rhythm
 
 The feeling sets the pace ([story.md](story.md)). These numbers are for a mod trailer:

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Film post-production: takes (mp4 + sounds.json) + edit.json -> trailer mp4 per language.
 // Only node stdlib + ffmpeg. --project is the mod repo (default: the current directory); takes are read from
-// <project>/run-film/film, the cut from <project>/tools/film/edit.json, results go to <project>/run-film/film/out.
+// <project>/run-film/film, the cut from <project>/tools/film/edit.json, results go to <project>/output.
 // "format": "vertical" in the edit renders 1080x1920 and reads takes from <project>/run-film/film-vertical
 // (for --gif, pass --vertical to get that takes dir).
 // Music: "music": [{ "score": name | "file": audio, from, to, gain, fadeIn, fadeOut, loop, start (file only) }].
@@ -859,20 +859,20 @@ function main() {
   const edit = opt.gif ? null : readJson(editFile);
   if (edit) ({ W, H } = frameSize(edit.format));
   const vertical = edit ? edit.format === 'vertical' : opt.vertical;
-  const takes = path.resolve(opt.takes || path.join(ROOT, vertical ? 'run-film/film-vertical' : 'run-film/film')), out = path.resolve(opt.out || path.join(takes, 'out'));
+  const takes = path.resolve(opt.takes || path.join(ROOT, vertical ? 'run-film/film-vertical' : 'run-film/film')), out = path.resolve(opt.out || path.join(ROOT, 'output'));
+  const work = path.join(takes, '.work'); // in between files stay with the takes: output holds only what is finished
   if (opt.gif) return log('wrote', makeGif(takes, out, opt.gif[0], +opt.gif[1], +opt.gif[2], opt.gifName));
   if (opt.specimen) return log('wrote', specimen(edit, readJson(path.resolve(opt.specimen)), { takes, dir: path.dirname(editFile), jar: opt.jar, shot: opt.shot, t: opt.t || 0, out: path.resolve(opt.out || path.join(out, 'type.png')) }));
   if (opt.score) { // one score alone, once through plus 1 s for the last notes to ring
     const m = musicEntry({ score: opt.score, loop: false, fadeIn: 0, fadeOut: 0 }, readScores(edit, path.dirname(editFile)));
-    const work = path.join(out, '.work'), raw = path.join(work, 'score.wav');
-    mkdir(work);
+    const raw = path.join(work, 'score.wav');
+    mkdir(work); mkdir(out);
     writeWav(raw, renderMusic(findAssets(opt.assets), m, m.seq.length + 1));
     const f = normalise(raw, path.join(out, `${edit.name || 'trailer'}-${opt.score}.wav`));
     return log(`wrote ${f} | score ${m.seq.length.toFixed(2)}s + 1s ring`);
   }
   const langs = opt.lang ? [opt.lang] : edit.langs || ['en'];
-  const work = path.join(out, '.work');
-  mkdir(work);
+  mkdir(work); mkdir(out);
   const tl = timeline(edit);
   for (const c of tl.clips) if (!fs.existsSync(path.join(takes, c.shot + '.mp4'))) throw new Error('missing take ' + c.shot + '.mp4');
   const barTop = barHeight(edit) / H;

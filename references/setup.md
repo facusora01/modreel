@@ -13,7 +13,7 @@ node <skill>/scripts/film.mjs --project <repo root> all --draft
 - `src/film/java/<mod package>/film/Storyboard.java`: the mod's shots. Yours. The package is the one of the mod's Fabric entry point.
 - `tools/film/edit.json`: the edit. Yours.
 - `tools/film/film.gradle`: the `film` source set and the `runFilm` task. Two lines at the end of the Fabric module's `build.gradle` apply it. No published jar contains any of it: check that once with `unzip -l`.
-- `run-film/` in `.gitignore`: the world, the shaders and the takes.
+- `run-film/` and `output/` in `.gitignore`. `run-film` holds the world, the shaders and the takes; `output` holds what is finished: videos, previews, GIFs and thumbnails.
 
 Both layouts work: a mod with `src/main` at the root, and a multi-loader repo with a `fabric/` module (`--module` picks another name). `build.gradle.kts` is not supported.
 
@@ -47,4 +47,4 @@ Say so and stop. Options to offer: port the engine (see the end of pitfalls.md),
 
 ## Git
 
-Work on a branch. Commit the engine, the storyboard, `edit.json` and `SCRIPT.md`. Never commit `run-film`, videos, shaders or Minecraft assets. Follow the repo's own rules for commits and reviews.
+Work on a branch. Commit the engine, the storyboard, `edit.json` and `SCRIPT.md`. Never commit `run-film`, `output`, videos, shaders or Minecraft assets. Follow the repo's own rules for commits and reviews.

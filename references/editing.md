@@ -16,8 +16,8 @@
     {"clip": "charge", "t": 3.5, "d": 2.3, "style": "stamp", "y": 0.2, "en": "*BAD IDEA*", "es": "..."}
   ],
   "music": [
-    {"tune": "farm", "from": "start", "to": "species", "gain": 0.4, "fadeOut": 1.2},
-    {"tune": "sneak", "from": "wallow", "to": "stare", "gain": 0.6, "reps": 4, "fadeOut": 0.03}
+    {"score": "village", "from": "start", "to": "species", "gain": 0.4, "fadeOut": 1.2},
+    {"score": "chase", "from": "wallow", "to": "stare", "gain": 0.6, "fadeOut": 0.03}
   ]
 }
 ```
@@ -59,8 +59,7 @@ Hold a caption for at least 1 s plus 0.3 s per word. Leave 0.3 s between two. Do
 
 - The game's own sounds come from the sound log, with position and distance. They sell the reality, so keep them louder than the music.
 - `speed` clips drop their sounds. That is right: a fast herd is noise.
-- Music is played by the script on note block sounds, from **public domain tunes** only. Built in: `farm` (Old MacDonald), `sneak` (In the Hall of the Mountain King, which speeds up), `end` (a short, happy closing figure), `calm` (Satie, Gymnopédie No. 1), `sad` (Beethoven, Moonlight Sonata), `epic` (Beethoven, Ode to Joy, grows over 16 bars). Silence is also a choice: leave `music` empty where the feeling needs it. Add tunes in `music.mjs` as notes. Never use Minecraft's soundtrack or any commercial song: the video gets claimed.
-- `"fadeOut": 0.03` is a dead stop. Use it where silence should hit: a reveal, a loss, a long look. End the tune exactly where that clip begins.
+- Music is composed for the video, comes from a file of the user, or is left out: [music.md](music.md).
 - Final loudness near -15 LUFS. The script does it.
 
 ## Check the cut

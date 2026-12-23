@@ -40,7 +40,7 @@ A full worked example is in [examples/babyneeds](examples/babyneeds): one set, 1
 3. **External camera, always.** Never film from a player's eyes, and never move a camera with commands. The studio moves it on curves.
 4. **It must work on mute.** The picture carries the story. Captions carry what the picture cannot. Sound adds the feeling.
 5. **Look at every take.** Nothing counts as done until you have opened its contact sheet with Read. An exit code of 0 says nothing about a black picture or an empty set.
-6. **You cannot hear.** Say so. Check loudness and timing with numbers, and ask the user to approve the music.
+6. **You cannot hear.** Say so. Check loudness and timing with numbers, and let the user hear a composed score before the final render ([music.md](references/music.md)).
 7. **A bug on film is a bug in the mod** until you prove it is the studio's. Fix it in the mod, with a test, in its own commit. Do not hide it with a cut.
 8. **Publishing needs the user's yes** for that video and that site. Uploading is public.
 
@@ -58,8 +58,10 @@ Every edit file except `edit.json` is used with `post.mjs --edit tools/film/<fil
 
 ## How to make a video
 
+Stop twice for the user, in every command: after the **plan** and after the **preview**. Do not stop anywhere else unless you are blocked. If the user says to do it in one go, skip both stops and show the plan and the preview on the way.
+
 1. **Learn the material.** For a mod: its README, changelog, config and language file, then the code of the features you will show. List what a player can see on screen. Skip features that can only be explained. For a story: the premise, the characters, and what happened in earlier episodes.
-2. **Get the plan.** If the plan file says `Status: approved`, film that plan. Do not reopen its decisions; if one cannot be filmed, tell the user what you changed. If it says `Status: draft`, ask the user to approve it. If there is no file, write it as [plan](skills/plan/SKILL.md) describes, show it, and go on without waiting unless the user asked to take part.
+2. **Get the plan.** If the plan file says `Status: approved`, film that plan. Do not reopen its decisions; if one cannot be filmed, tell the user what you changed. If it says `Status: draft`, ask the user to approve it. If there is no file, write it as [plan](skills/plan/SKILL.md) describes, show it, and wait for approval.
 3. **Set up** if the repo has no `src/film` ([setup.md](references/setup.md)).
 4. **Build the set** and check it from the air. One set for the whole video if the story allows it.
 5. **Film drafts**, look at the sheets, fix, refilm only the shots that changed:
@@ -67,7 +69,7 @@ Every edit file except `edit.json` is used with `post.mjs --edit tools/film/<fil
 6. **Cut a preview** and read it at 1 frame per second:
    `node <skill>/scripts/post.mjs --project <root> --preview`
    `node <skill>/scripts/sheet.mjs <video> --fps 1`
-   Ask of each part: does this give the feeling in the plan? Then send the user this preview. They see things that a contact sheet does not show.
+   Ask of each part: does this give the feeling in the plan? Then send the user this preview and wait for their answer. They see things that a contact sheet does not show.
 7. **Film everything in full quality**, look again, then render the final. Free-roaming mobs behave differently on each run, so a take that was right in the draft can be wrong now.
 8. **Deliver**: the video files, how long they are, what you changed for the film, and what you could not check.
 

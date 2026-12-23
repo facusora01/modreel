@@ -6,12 +6,12 @@ Write one sentence before anything else: *the viewer should feel ___ when ___*. 
 
 | Feeling | Story | Camera | Light | Pace | Sound |
 |---|---|---|---|---|---|
-| Epic | Someone small faces something large, and stands up | Low, wide, slow rise; pull out to reveal the scale | Sunrise or sunset behind the hero | Long shots that get shorter up to the climax | `epic`; stop before the reveal, return on it |
-| Tense, horror | The viewer knows something is near. Show it late, and only in part | Still, or a very slow push. Empty space behind the character. `handheld(0.02)` | Night, one lantern | Hold longer than is comfortable, then one fast cut | Almost no music. Steps, a door, silence. `sneak` for a chase that grows |
-| Sad, nostalgic | A small loss: an empty bed, a gate left open | Far away, or close to an object. Slow pull out | Late afternoon, or dawn after a night | Long shots, fades | `sad`, low; end on wind |
-| Calm, wonder | A place or a creature is discovered | Slow drift, subject small in the landscape | Early morning | 5 to 9 s a shot | `calm`, with the game's sounds in front |
-| Adventure | A goal, an obstacle, a way through | `follow`, movement always in one direction | Noon | 2 to 4 s a shot, cut on movement | `epic` from the first step |
-| Tender | Two characters need each other | Close, at the height of the smaller one | Golden hour | Slow, with a pause after each look | `calm` or no music |
+| Epic | Someone small faces something large, and stands up | Low, wide, slow rise; pull out to reveal the scale | Sunrise or sunset behind the hero | Long shots that get shorter up to the climax | Music that grows, stops before the reveal, and returns on it |
+| Tense, horror | The viewer knows something is near. Show it late, and only in part | Still, or a very slow push. Empty space behind the character. `handheld(0.02)` | Night, one lantern | Hold longer than is comfortable, then one fast cut | Almost no music. Steps, a door, silence. A pulse that speeds up for a chase |
+| Sad, nostalgic | A small loss: an empty bed, a gate left open | Far away, or close to an object. Slow pull out | Late afternoon, or dawn after a night | Long shots, fades | A slow, falling melody, low; end on wind |
+| Calm, wonder | A place or a creature is discovered | Slow drift, subject small in the landscape | Early morning | 5 to 9 s a shot | Sparse music, with the game's sounds in front |
+| Adventure | A goal, an obstacle, a way through | `follow`, movement always in one direction | Noon | 2 to 4 s a shot, cut on movement | A steady pulse from the first step |
+| Tender | Two characters need each other | Close, at the height of the smaller one | Golden hour | Slow, with a pause after each look | A small motif, or no music |
 | Funny | Read [comedy.md](comedy.md) | | | | |
 
 One feeling leads. A second one works as contrast just before the climax: calm before dread, a smile before the loss.
@@ -56,7 +56,7 @@ It must work as a tutorial in every tone: someone who never read the mod page un
 - premise, main feeling, language, format, length of an episode
 - characters: name, `slim` or not, what they always hold or wear, how they move, what they want
 - places: name, origin, and the Java method that builds each one
-- look: hours of the day, camera habits, caption style, the tune of each character or place
+- look: hours of the day, camera habits, caption style, the motif of each character or place
 - episodes: number, title, one line of plot, how it ends, what is still open
 
 Continuity:
@@ -84,7 +84,7 @@ The first line is `Status: draft` or `Status: approved`. Then:
 - the feeling, in the one sentence above
 - the story in one or two sentences, with the climax marked
 - a table: shot, seconds, what we see, camera and light, caption in every language
-- the music plan, with its silences
+- the music: composed, a file of the user, or none ([music.md](music.md)). Where it plays, where it is silent, and for a composed one its tempo and mood in one line
 - every value changed for the film
 - what was left out, and why
 

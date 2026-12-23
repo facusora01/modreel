@@ -11,7 +11,7 @@ Arguments: $ARGUMENTS
 
 # Edit
 
-Change the cut with the takes that exist. Read `<skill>/references/editing.md`.
+Change the cut with the takes that exist. Read `<skill>/references/editing.md`, and `music.md` if the music changes.
 
 1. Find the edit file of the video (see "Files of a video" in the root SKILL.md). If there are several and the user named none, ask which.
 2. Make the change in that file only.

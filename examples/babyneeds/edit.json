@@ -42,9 +42,40 @@
     {"clip": "sneak", "t": 7.0, "d": 2.8, "style": "lower", "en": "Maybe close the door...", "es": "Quizás convenga cerrar la puerta..."},
     {"clip": "end", "t": 1.0, "d": 6.1, "style": "end", "en": "BabyNeeds", "es": "BabyNeeds", "sub": {"en": "Forge, NeoForge and Fabric", "es": "Forge, NeoForge y Fabric"}, "y": 0.2}
   ],
+  "scores": {
+    "farm": {
+      "bpm": 112,
+      "tracks": [
+        {"inst": "banjo", "v": 0.8, "notes": "G4:1 G4:1 G4:1 D4:1 | E4:1 E4:1 D4:2 | B4:1 B4:1 A4:1 A4:1 | G4:3 D4:1", "repeat": 2},
+        {"inst": "flute", "v": 0.42, "tr": 12, "from": 16, "notes": "G4:1 G4:1 G4:1 D4:1 | E4:1 E4:1 D4:2 | B4:1 B4:1 A4:1 A4:1 | G4:3 D4:1"},
+        {"inst": "bass", "v": 0.75, "cut": 0.35, "notes": "G2:2 D3:2 | C3:2 D3:2 | G2:2 D3:2 | G2:2 D3:2", "repeat": 2},
+        {"inst": "guitar", "v": 0.5, "notes": "r:1 G3+B3+D4:1 r:1 G3+B3+D4:1 | r:1 G3+C4+E4:1 r:1 G3+B3+D4:1 | r:1 G3+B3+D4:1 r:1 A3+D4+F#4:1 | r:1 G3+B3+D4:1 r:1 G3+B3+D4:1", "repeat": 2},
+        {"inst": "hat", "v": 0.22, "notes": "x:.5", "repeat": 64},
+        {"inst": "bd", "v": 0.55, "from": 16, "notes": "x:2", "repeat": 8}
+      ]
+    },
+    "sneak": {
+      "bpm": [62, 150], "volume": [0.3, 1], "loop": false,
+      "tracks": [
+        {"inst": "harp", "v": 0.85, "notes": "B3:.5 C#4:.5 D4:.5 E4:.5 F#4:.5 D4:.5 F#4:1 | F4:.5 C#4:.5 F4:1 E4:.5 C4:.5 E4:1 | B3:.5 C#4:.5 D4:.5 E4:.5 F#4:.5 D4:.5 F#4:.5 B4:.5 | A4:.5 F#4:.5 D4:.5 F#4:.5 A4:2", "repeat": 4},
+        {"inst": "iron", "v": 0.5, "tr": 12, "from": 16, "notes": "B3:.5 C#4:.5 D4:.5 E4:.5 F#4:.5 D4:.5 F#4:1 | F4:.5 C#4:.5 F4:1 E4:.5 C4:.5 E4:1 | B3:.5 C#4:.5 D4:.5 E4:.5 F#4:.5 D4:.5 F#4:.5 B4:.5 | A4:.5 F#4:.5 D4:.5 F#4:.5 A4:2", "repeat": 3},
+        {"inst": "bassattack", "v": 0.9, "cut": 0.3, "notes": "B2:2 B2:2 | B2:2 B2:2 | B2:2 B2:2 | F#2:2 F#2:2", "repeat": 4},
+        {"inst": "bd", "v": 0.7, "from": 32, "notes": "x:2", "repeat": 16},
+        {"inst": "snare", "v": 0.5, "from": 48, "notes": "r:1 x:1", "repeat": 8}
+      ]
+    },
+    "end": {
+      "bpm": 120, "loop": false,
+      "tracks": [
+        {"inst": "harp", "v": 0.85, "notes": "C5:.5 D5:.5 E5:.5 G5:.5 E5:1 C5:1 | D5:.5 E5:.5 F5:.5 A5:.5 G5:2 | E5:.5 G5:.5 C5:.5 E5:.5 D5:1 B4:1 | C5:4"},
+        {"inst": "bass", "v": 0.8, "cut": 0.4, "notes": "C3:4 | F3:2 G3:2 | C3:4 | G3:2 C3:2"},
+        {"inst": "hat", "v": 0.2, "notes": "x:.5", "repeat": 32}
+      ]
+    }
+  },
   "music": [
-    {"tune": "farm", "from": "start", "to": "species", "gain": 0.4, "fadeIn": 0.5, "fadeOut": 1.2},
-    {"tune": "sneak", "from": "wallow", "to": "stare", "gain": 0.6, "reps": 4, "fadeOut": 0.03},
-    {"tune": "end", "from": "end", "to": "end", "gain": 0.55}
+    {"score": "farm", "from": "start", "to": "species", "gain": 0.4, "fadeIn": 0.5, "fadeOut": 1.2},
+    {"score": "sneak", "from": "wallow", "to": "stare", "gain": 0.6, "fadeOut": 0.03},
+    {"score": "end", "from": "end", "to": "end", "gain": 0.55}
   ]
 }

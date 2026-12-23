@@ -4,8 +4,12 @@
 // <project>/run-film/film, the cut from <project>/tools/film/edit.json, results go to <project>/run-film/film/out.
 // "format": "vertical" in the edit renders 1080x1920 and reads takes from <project>/run-film/film-vertical
 // (for --gif, pass --vertical to get that takes dir).
+// Music: "music": [{ "score": name | "file": audio, from, to, gain, fadeIn, fadeOut, loop, start (file only) }].
+// Scores live in "scores" (object, or path of a JSON file; format in music.mjs). Without music the normalised
+// game sounds are also saved as <name>-audio.wav. Paths are relative to the edit file.
 //   node post.mjs [--project dir] [--takes dir] [--out dir] [--edit file] [--lang en] [--preview]
-//        [--audio-only] [--nvenc] [--assets dir] [--jar file] [--notes tune]
+//        [--audio-only] [--nvenc] [--assets dir] [--jar file]
+//   node post.mjs --score <name> [--project dir] [--edit file] [--out dir]   (listen to one score, no takes needed)
 //   node post.mjs --gif <shot> <in> <out> [name]
 //   node post.mjs --selftest
 import fs from 'node:fs';
@@ -15,7 +19,7 @@ import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { INST, tune, noteName } from './music.mjs';
+import { INST, score, noteName } from './music.mjs';
 import { readProps } from './lib.mjs';
 
 let ROOT = process.cwd(); // the mod repo; main() sets it from --project
@@ -333,6 +337,11 @@ function findAssets(arg) {
   const f = idxs.includes('5.json') ? '5.json' : idxs.sort().pop();
   return { dir: d, index: readJson(path.join(d, 'indexes', f)).objects };
 }
+// any audio file -> f32 stereo interleaved @48k, skipping the first `start` seconds
+function decode(p, start = 0) {
+  const r = ff(['-ss', String(start), '-i', p, '-ac', '2', '-ar', String(SR), '-f', 'f32le', 'pipe:1']);
+  return new Float32Array(r.stdout.buffer.slice(r.stdout.byteOffset, r.stdout.byteOffset + (r.stdout.length & ~7)));
+}
 const samples = new Map();
 function sample(A, file) { // 'minecraft:mob/pig/say1' -> f32 stereo interleaved @48k, or null
   if (samples.has(file)) return samples.get(file);
@@ -343,10 +352,8 @@ function sample(A, file) { // 'minecraft:mob/pig/say1' -> f32 stereo interleaved
   else p = ['common/src/main/resources', 'src/main/resources', 'fabric/src/main/resources']
     .map((r) => path.join(ROOT, r, 'assets', ns, 'sounds', rel + '.ogg')).find((f) => fs.existsSync(f)) || '';
   let s = null;
-  if (fs.existsSync(p)) {
-    const r = ff(['-i', p, '-ac', '2', '-ar', String(SR), '-f', 'f32le', 'pipe:1']);
-    s = new Float32Array(r.stdout.buffer.slice(r.stdout.byteOffset, r.stdout.byteOffset + (r.stdout.length & ~7)));
-  } else log('missing sound', file);
+  if (fs.existsSync(p)) s = decode(p);
+  else log('missing sound', file);
   samples.set(file, s);
   return s;
 }
@@ -367,18 +374,44 @@ function mixIn(dst, src, t, gl, gr, pitch, cut) {
 }
 const PAN = { banjo: -.2, flute: .25, guitar: -.35, harp: .15, hat: .3, snare: -.1, bell: .3, xylo: .25, iron: .1, pling: -.15 };
 
+// one music entry of the edit -> what plays; throws when it cannot
+export function musicEntry(m, scores) {
+  if (m.tune !== undefined) throw new Error('built-in tunes are gone: replace "tune" with "score" (written in the edit\'s "scores") or "file" (your own audio)');
+  if ((m.score === undefined) === (m.file === undefined)) throw new Error('music entry needs exactly one of "score" or "file": ' + JSON.stringify(m));
+  const e = { ...m, gain: m.gain ?? .5 };
+  if (m.file !== undefined) return { ...e, loop: m.loop ?? false };
+  if (!Object.hasOwn(scores, m.score)) throw new Error(`unknown score "${m.score}", known: ${Object.keys(scores).join(', ') || '(none)'}`);
+  const seq = score(scores[m.score], m.score);
+  return { ...e, loop: m.loop ?? seq.loop, seq };
+}
+const readScores = (edit, dir) => (typeof edit.scores === 'string' ? readJson(path.resolve(dir, edit.scores)) : edit.scores || {});
+// compiles scores and decodes files, so a bad entry fails before any mixing or rendering
+function loadMusic(edit, dir) {
+  const scores = readScores(edit, dir);
+  return (edit.music || []).map((m) => {
+    const e = musicEntry(m, scores);
+    if (e.file === undefined) return e;
+    const f = path.resolve(dir, e.file);
+    if (!fs.existsSync(f)) throw new Error('music file not found: ' + f);
+    const pcm = decode(f, e.start);
+    if (!pcm.length) throw new Error(`no audio in ${f} after start ${e.start || 0}s`);
+    return { ...e, pcm };
+  });
+}
+
 function renderMusic(A, m, len) { // -> stereo buffer of `len` seconds
-  const buf = new Float32Array(Math.round(len * SR) * 2), t = tune(m.tune, m);
-  const g = m.gain ?? .5;
-  for (let off = 0; off === 0 || (m.loop ?? m.tune !== 'sneak') && off < len; off += t.length) {
-    for (const e of t.events) {
+  const buf = new Float32Array(Math.round(len * SR) * 2), g = m.gain;
+  const period = m.seq ? m.seq.length : m.pcm.length / 2 / SR;
+  for (let off = 0; off < len; off += period) {
+    if (!m.seq) mixIn(buf, m.pcm, off, g, g, 1, 0);
+    else for (const e of m.seq.events) {
       const [file, base] = INST[e.inst], s = sample(A, file);
       if (!s || e.t + off >= len) continue;
       const pitch = base == null ? 1 : Math.min(4, Math.max(.25, 2 ** ((e.m - base) / 12)));
       const [gl, gr] = panGains(PAN[e.inst] || 0);
       mixIn(buf, s, e.t + off, gl * e.v * g, gr * e.v * g, pitch, e.cut);
     }
-    if (!(m.loop ?? m.tune !== 'sneak')) break;
+    if (!m.loop) break;
   }
   const fi = Math.round((m.fadeIn ?? .2) * SR), fo = Math.round((m.fadeOut ?? .6) * SR), n = buf.length / 2;
   for (let i = 0; i < n; i++) {
@@ -423,7 +456,16 @@ function writeWav(file, buf) {
   fs.writeFileSync(file, Buffer.concat([h, Buffer.from(buf.buffer, buf.byteOffset, n)]));
 }
 
-function buildAudio(edit, tl, takes, work, A) {
+// two-pass loudnorm of raw -> norm
+function normalise(raw, norm) {
+  const meas = run('ffmpeg', ['-hide_banner', '-nostats', '-i', raw, '-af', 'loudnorm=I=-15:TP=-1.5:LRA=11:print_format=json', '-f', 'null', '-']).stderr.toString();
+  const j = JSON.parse(/\{[^{}]*"input_i"[^{}]*\}/.exec(meas)[0]);
+  const ln = `loudnorm=I=-15:TP=-1.5:LRA=11:measured_I=${j.input_i}:measured_TP=${j.input_tp}:measured_LRA=${j.input_lra}:measured_thresh=${j.input_thresh}:offset=${j.target_offset}:linear=true`;
+  ff(['-i', raw, '-af', ln + ',alimiter=limit=0.84:level=false', '-ar', String(SR), '-c:a', 'pcm_f32le', norm]);
+  return norm;
+}
+
+function buildAudio(edit, tl, takes, work, A, music) {
   const len = tl.total, n = Math.round(len * SR), sfx = new Float32Array(n * 2), mute = edit.mute || [];
   const strip = (s) => (s || '').replace(/^minecraft:/, '');
   let count = 0;
@@ -448,7 +490,7 @@ function buildAudio(edit, tl, takes, work, A) {
     place(x.file, tl.clips[i].start + x.t, (x.volume ?? 1) * (edit.sfxGain ?? 1), x.pitch ?? 1, x.pan);
   }
   const mus = new Float32Array(n * 2);
-  for (const m of edit.music || []) {
+  for (const m of music) {
     const from = resolveTime(m.from ?? 0, tl, false), to = Math.min(len, resolveTime(m.to ?? 'end', tl, true));
     const seg = renderMusic(A, m, to - from), o = Math.round(from * SR) * 2;
     for (let i = 0; i < seg.length && o + i < mus.length; i++) mus[o + i] += seg[i];
@@ -461,14 +503,10 @@ function buildAudio(edit, tl, takes, work, A) {
     const k = Math.min(1, i / (fi || 1), (n - i) / (fo || 1));
     for (let c = 0; c < 2; c++) out[i * 2 + c] = (sfx[i * 2 + c] + mus[i * 2 + c] + (amb ? amb[i * 2 + c] : 0)) * k;
   }
-  log(`audio: ${count} sfx, ${(edit.music || []).length} music, ${len.toFixed(1)}s`);
+  log(`audio: ${count} sfx, ${music.length} music, ${len.toFixed(1)}s`);
   const raw = path.join(work, 'mix.wav'), norm = path.join(work, 'norm.wav');
   writeWav(raw, out);
-  const meas = run('ffmpeg', ['-hide_banner', '-nostats', '-i', raw, '-af', 'loudnorm=I=-15:TP=-1.5:LRA=11:print_format=json', '-f', 'null', '-']).stderr.toString();
-  const j = JSON.parse(/\{[^{}]*"input_i"[^{}]*\}/.exec(meas)[0]);
-  const ln = `loudnorm=I=-15:TP=-1.5:LRA=11:measured_I=${j.input_i}:measured_TP=${j.input_tp}:measured_LRA=${j.input_lra}:measured_thresh=${j.input_thresh}:offset=${j.target_offset}:linear=true`;
-  ff(['-i', raw, '-af', ln + ',alimiter=limit=0.84:level=false', '-ar', String(SR), '-c:a', 'pcm_f32le', norm]);
-  return norm;
+  return normalise(raw, norm);
 }
 
 // ---------- video ----------
@@ -587,18 +625,44 @@ function selftest() {
   assert.deepEqual(wrap(parseMarkup('a b\nc'), 100, adv).map((l) => l.length), [3, 1]);
   assert.equal(parseMarkup('x *yy* z').filter((c) => c.acc).map((c) => c.ch).join(''), 'yy');
   const [l, r] = panGains(-1); assert.ok(l > 1 && r < 1e-9);
-  const t = tune('sneak', { reps: 1 }).events.filter((e) => e.voice === 'melody').map((e) => noteName(e.m)).join(' ');
-  assert.equal(t, 'B3 C#4 D4 E4 F#4 D4 F#4 F4 C#4 F4 E4 C4 E4 B3 C#4 D4 E4 F#4 D4 F#4 B4 A4 F#4 D4 F#4 A4');
-  for (const [name, head] of Object.entries({ calm: 'F#5 A5 G5 F#5 C#5', sad: '', epic: 'F#4 F#4 G4 A4' })) {
-    const { events, length } = tune(name);
-    assert.ok(length > 0);
-    for (const e of events) {
-      const base = INST[e.inst][1];
-      assert.ok(e.t >= 0 && e.t < length, `${name} t ${e.t}`);
-      assert.ok(base == null || Math.abs(e.m - base) <= 24, `${name} ${e.inst} ${noteName(e.m)}`);
-    }
-    assert.ok(events.filter((e) => e.voice === 'melody').map((e) => noteName(e.m)).join(' ').startsWith(head), name);
-  }
+  const one = (tracks, o) => score({ bpm: 60, tracks, ...o }, 't');
+  const notes = (s, track = 0) => s.events.filter((e) => e.track === track).map((e) => noteName(e.m)).join(' ');
+  const near = (a, b) => assert.ok(Math.abs(a - b) < .02, `${a} != ${b}`);
+  const s1 = one([{ inst: 'harp', notes: 'B3:.5 r:.5 | C4+E4:1', repeat: 2 }, { inst: 'flute', notes: 'B4:1', from: 4, tr: 12 },
+    { inst: 'bd', notes: 'x:1' }]);
+  assert.equal(notes(s1), 'B3 C4 E4 B3 C4 E4');
+  assert.equal(notes(s1, 1), 'B5');
+  [0, 1, 1, 2, 3, 3].forEach((t, i) => near(s1.events.filter((e) => e.track === 0)[i].t, t));
+  near(s1.events.find((e) => e.track === 1).t, 4);
+  assert.equal(s1.length, 8); // 5 beats -> 2 bars
+  assert.equal(s1.loop, true);
+  assert.equal(one([{ inst: 'harp', notes: 'C4:4' }], { beats: 3 }).length, 6);
+  const hits = [{ inst: 'bd', notes: 'x:1', repeat: 16 }], up = one(hits, { bpm: [60, 120] });
+  const gaps = up.events.slice(1).map((e, i) => e.t - up.events[i].t);
+  assert.ok(gaps.every((g) => g > 0) && gaps[0] > gaps.at(-1) + .3);
+  assert.ok(up.length > 8 && up.length < 16);
+  assert.equal(one(hits, { bpm: [90, 90] }).length, one(hits, { bpm: 90 }).length);
+  const ev = one(hits, { volume: [.2, 1] }).events;
+  assert.ok(ev.at(-4).v > ev[0].v * 3);
+  for (const [tracks, re, o] of [
+    [[{ inst: 'tuba', notes: 'C4:1' }], /"t": track 0: unknown inst "tuba", valid: harp/],
+    [[{ inst: 'harp', notes: 'H4:1' }], /track 0: bad note H4/],
+    [[{ inst: 'harp', notes: 'C4' }], /duration in "C4"/],
+    [[{ inst: 'harp', notes: 'r:0' }], /duration in "r:0"/],
+    [[{ inst: 'harp', notes: 'x:1' }], /"x:1": x is only/],
+    [[{ inst: 'bd', notes: 'C4:1' }], /pitched note "C4:1"/],
+    [[{ inst: 'harp', notes: 'C4:1', tr: 36 }], /"C4:1".*F#2\.\.F#6/],
+    [[], /no tracks/],
+    [hits, /bad bpm/, { bpm: 0 }],
+    [[{ inst: 'bd', notes: 'x:1', repeat: 1.5 }], /positive integer/],
+  ]) assert.throws(() => one(tracks, o), re);
+  const sc = { a: { bpm: 60, loop: false, tracks: hits } };
+  assert.equal(musicEntry({ score: 'a' }, sc).loop, false);
+  assert.equal(musicEntry({ file: 'a.mp3' }, {}).gain, .5);
+  assert.throws(() => musicEntry({ tune: 'farm' }, sc), /tunes are gone/);
+  assert.throws(() => musicEntry({ score: 'a', file: 'a.mp3' }, sc), /exactly one/);
+  assert.throws(() => musicEntry({}, sc), /exactly one/);
+  assert.throws(() => musicEntry({ score: 'b' }, sc), /unknown score "b", known: a/);
   assert.deepEqual(frameSize(), { W: 1920, H: 1080 });
   assert.deepEqual(frameSize('vertical'), { W: 1080, H: 1920 });
   assert.throws(() => frameSize('square'), /square.*horizontal.*vertical/);
@@ -614,31 +678,44 @@ function main() {
   for (let i = 0; i < argv.length; i++) {
     if (argv[i].startsWith('--')) {
       const k = argv[i].slice(2);
-      opt[k] = ['project', 'takes', 'out', 'edit', 'lang', 'assets', 'jar', 'notes'].includes(k) ? argv[++i] : true;
+      opt[k] = ['project', 'takes', 'out', 'edit', 'lang', 'assets', 'jar', 'score'].includes(k) ? argv[++i] : true;
       if (k === 'gif') { opt.gif = argv.slice(i + 1, i + 4); i += 3; if (argv[i + 1] && !argv[i + 1].startsWith('--')) opt.gifName = argv[++i]; }
     } else rest.push(argv[i]);
   }
   if (opt.selftest) return selftest();
-  if (opt.notes) {
-    for (const e of tune(opt.notes).events.filter((e) => e.voice === 'melody')) console.log(e.t.toFixed(2), noteName(e.m));
-    return;
-  }
   ROOT = path.resolve(opt.project || process.cwd());
-  const edit = opt.gif ? null : readJson(opt.edit || path.join(ROOT, 'tools/film/edit.json'));
+  const editFile = path.resolve(opt.edit || path.join(ROOT, 'tools/film/edit.json'));
+  const edit = opt.gif ? null : readJson(editFile);
   if (edit) ({ W, H } = frameSize(edit.format));
   const vertical = edit ? edit.format === 'vertical' : opt.vertical;
   const takes = path.resolve(opt.takes || path.join(ROOT, vertical ? 'run-film/film-vertical' : 'run-film/film')), out = path.resolve(opt.out || path.join(takes, 'out'));
   if (opt.gif) return log('wrote', makeGif(takes, out, opt.gif[0], +opt.gif[1], +opt.gif[2], opt.gifName));
+  if (opt.score) { // one score alone, once through plus 1 s for the last notes to ring
+    const m = musicEntry({ score: opt.score, loop: false, fadeIn: 0, fadeOut: 0 }, readScores(edit, path.dirname(editFile)));
+    const work = path.join(out, '.work'), raw = path.join(work, 'score.wav');
+    mkdir(work);
+    writeWav(raw, renderMusic(findAssets(opt.assets), m, m.seq.length + 1));
+    const f = normalise(raw, path.join(out, `${edit.name || 'trailer'}-${opt.score}.wav`));
+    return log(`wrote ${f} | score ${m.seq.length.toFixed(2)}s + 1s ring`);
+  }
   const langs = opt.lang ? [opt.lang] : edit.langs || ['en'];
   const work = path.join(out, '.work');
   mkdir(work);
   const tl = timeline(edit);
   for (const c of tl.clips) if (!fs.existsSync(path.join(takes, c.shot + '.mp4'))) throw new Error('missing take ' + c.shot + '.mp4');
   const t0 = Date.now();
-  const audio = buildAudio(edit, tl, takes, work, findAssets(opt.assets));
+  const music = loadMusic(edit, path.dirname(editFile));
+  const audio = buildAudio(edit, tl, takes, work, findAssets(opt.assets), music);
   if (opt['audio-only']) return log('audio at', audio);
   const files = renderVideo(edit, tl, audio, { takes, out, work, langs, jar: opt.jar, preview: opt.preview, nvenc: opt.nvenc });
   const el = (Date.now() - t0) / 1000;
+  if (!music.length) { // game sounds alone, to add music in postproduction
+    const wav = path.join(out, `${edit.name || 'trailer'}-audio.wav`);
+    fs.copyFileSync(audio, wav);
+    log('wrote', wav);
+  }
   log(`done ${files.join(', ')} | film ${tl.total.toFixed(1)}s, render ${el.toFixed(0)}s (${(el / tl.total).toFixed(2)} s per film second)`);
 }
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try { main(); } catch (e) { console.error('post:', e.message); process.exit(1); }
+}

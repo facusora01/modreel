@@ -1,6 +1,6 @@
 ---
 name: type
-description: Change the lettering of captions and thumbnails: font, colors, outline, box. Always 8-bit.
+description: Change the font, colors, outline and box of captions and thumbnails. Always 8-bit.
 argument-hint: "[video name] [style, font or color]"
 disable-model-invocation: true
 ---

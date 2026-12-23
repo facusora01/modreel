@@ -1,6 +1,6 @@
 ---
 name: edit
-description: Recut a video: timing, captions, languages, music. No filming.
+description: Recut a video (timing, captions, languages, music). No filming.
 argument-hint: "[video name] <what to change>"
 disable-model-invocation: true
 ---

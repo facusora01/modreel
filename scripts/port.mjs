@@ -12,8 +12,8 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { javaFor, parseArgs } from './lib.mjs';
-import { copyEngine, engineFiles, filesUnder, git, lf, PORTS, putEngine, stageEngine, STUDIO, target, tmpDir, wire } from './setup.mjs';
-import { detectInstalled, gradle, installedPort, keep } from './film.mjs';
+import { copyEngine, engineFiles, filesUnder, findPort, git, lf, PORTS, putEngine, stageEngine, STUDIO, target, tmpDir, versionNumber as num, wire } from './setup.mjs';
+import { detectInstalled, gradle, installedPort, keep, needsJava } from './film.mjs';
 import { duration, sheet } from './sheet.mjs';
 import { watch } from './takes.mjs';
 
@@ -45,16 +45,14 @@ const LOOK = {
   check_night: ['night, rain and lightning', 'one sits on the slab, one lies on its back with its feet towards the camera, one sleeps in the bed, one crawls', 'no black frames'],
 };
 
-const num = (mc) => mc.split('.').reduce((n, x, i) => n + (parseInt(x, 10) || 0) * 1000 ** (2 - i), 0);
-
-/** Same loader, closest version; else the same version on another loader; else the base. */
+/** Same loader, closest version (the newer of two); else the same version on another loader; else the base. */
 export function nearest(ports, loader, mc) {
-  const near = ports.filter((p) => p.loader === loader).sort((a, b) => Math.abs(num(a.mc) - num(mc)) - Math.abs(num(b.mc) - num(mc)))[0];
+  const near = ports.filter((p) => p.loader === loader).sort((a, b) => Math.abs(num(a.mc) - num(mc)) - Math.abs(num(b.mc) - num(mc)) || num(b.mc) - num(a.mc))[0];
   return near || ports.find((p) => p.mc === mc) || null;
 }
 
-const listPorts = () => fs.readdirSync(PORTS).filter((k) => fs.existsSync(path.join(PORTS, k, 'port.json')))
-  .map((k) => ({ ...JSON.parse(fs.readFileSync(path.join(PORTS, k, 'port.json'), 'utf8')), key: k, patch: path.join(PORTS, k, 'engine.patch') }));
+const listPorts = (dir = PORTS) => (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((k) => fs.existsSync(path.join(dir, k, 'port.json')))
+  .map((k) => ({ ...JSON.parse(fs.readFileSync(path.join(dir, k, 'port.json'), 'utf8')), key: k, patch: path.join(dir, k, 'engine.patch') }));
 
 // ---------- Modrinth ----------
 async function api(url) {
@@ -67,7 +65,12 @@ async function newest(slug, loader, mc) {
   if (mc) q.set('game_versions', JSON.stringify([mc]));
   if (loader) q.set('loaders', JSON.stringify([loader]));
   const all = await api(`/project/${slug}/version?${q}`);
-  return all.filter((v) => v.version_type === 'release').sort((a, b) => b.date_published.localeCompare(a.date_published))[0];
+  return pick(all);
+}
+/** The newest release; with none, the newest beta. */
+export function pick(all) {
+  const by = [...all].sort((a, b) => b.date_published.localeCompare(a.date_published));
+  return by.find((v) => v.version_type === 'release') || by.find((v) => v.version_type === 'beta');
 }
 const entry = (v) => {
   const f = v.files.find((x) => x.primary) || v.files[0];
@@ -84,7 +87,9 @@ export async function downloads(loader, mc) {
   const sodium = pin ? await api('/version/' + pin.version_id) : latest;
   if (!iris || !sodium) return { mods: [], shaderpack: null, notes: [`no ${renderer} + ${shaders} for ${loader} ${mc}: filmed without shaders`] };
   const pack = (await newest('complementary-reimagined', null, mc)) || (await newest('complementary-reimagined'));
-  return { mods: [entry(sodium), entry(iris)], shaderpack: entry(pack), notes: [] };
+  const notes = [[renderer, sodium], [shaders, iris]].filter(([, v]) => v.version_type !== 'release')
+    .map(([slug, v]) => `${slug} for ${loader} ${mc}: no release there, ${v.version_type} ${v.version_number}`);
+  return { mods: [entry(sodium), entry(iris)], shaderpack: entry(pack), notes };
 }
 
 // ---------- the engine of a project ----------
@@ -117,7 +122,7 @@ export function makePatch(film, base = STUDIO) {
 
 async function start(project, o) {
   const d = target(project, o.module), key = `${d.loader}-${d.mc}`, ports = listPorts();
-  const exact = ports.find((p) => p.key === key);
+  const exact = ports.find((p) => p.key === findPort(d.loader, d.mc)?.key);
   if (exact) {
     const s = stageEngine(exact.patch);
     fs.rmSync(s.dir, { recursive: true, force: true });
@@ -128,8 +133,10 @@ async function start(project, o) {
       throw new Error(`the port ${key} was already started here: edit the engine in src/film, then port.mjs check, test and save`);
     }
   }
-  const near = nearest(ports, d.loader, d.mc);
   const port = { loader: d.loader, mc: d.mc, java: javaFor(d.mc), ...(await downloads(d.loader, d.mc)), tested: false };
+  // versions that share the build of the shader mods share the engine too, as far as anything does
+  const near = ports.find((p) => p.loader === d.loader && port.mods.length && p.mods[0]?.sha512 === port.mods[0].sha512)
+    || nearest(ports, d.loader, d.mc);
   port.notes.push(`started from ${near?.key || 'the base engine'}`);
 
   const s = stageEngine(near?.patch);
@@ -240,11 +247,31 @@ export function save(d, ports = PORTS, base = STUDIO) {
   if (!tested?.ok || tested.hash !== engineHash(film, port)) {
     throw new Error('this engine has not passed the test: run port.mjs test (and again after any change)');
   }
-  const dir = path.join(ports, `${d.loader}-${d.mc}`), patch = makePatch(film, base);
+  const key = `${d.loader}-${d.mc}`, dir = path.join(ports, key), patch = makePatch(film, base);
+  const write = (to, p) => fs.writeFileSync(path.join(to, 'port.json'), JSON.stringify(p, null, 2) + '\n');
+  // the same engine with the same downloads as another port of the loader: that port serves this version too
+  const same = (p) => {
+    const s = stageEngine(p.patch, base);
+    try { return !s.rejected.length && engineHash(s.dir, port) === engineHash(film, port); } finally { fs.rmSync(s.dir, { recursive: true, force: true }); }
+  };
+  const downloaded = (p) => JSON.stringify([p.mods, p.shaderpack]);
+  const all = listPorts(ports), own = all.find((p) => p.key === key);
+  const twin = !own && all.find((p) => p.loader === d.loader && downloaded(p) === downloaded(port) && same(p));
+  // a version is served by one port only, and "also" stays only while what was tested with it does
+  for (const p of all) {
+    const { key: k, patch: _, ...json } = p;
+    let also = (p.also || []).filter((v) => v !== d.mc);
+    if (p.key === twin?.key) also = [...also, d.mc].sort((a, b) => num(a) - num(b));
+    else if (p.key === key) continue;
+    if (String(also) !== String(p.also || [])) write(path.join(ports, k), { ...json, also });
+  }
+  if (twin) return path.join(ports, twin.key);
+  const also = own && downloaded(own) === downloaded(port) && same(own) ? own.also : undefined;
+  if (own?.also?.length && !also) console.log('port.mjs: the engine or the downloads changed, test again:', own.also.join(', '));
   fs.mkdirSync(dir, { recursive: true });
   if (patch) fs.writeFileSync(path.join(dir, 'engine.patch'), patch);
   else fs.rmSync(path.join(dir, 'engine.patch'), { force: true });
-  fs.writeFileSync(path.join(dir, 'port.json'), JSON.stringify({ ...port, tested: true }, null, 2) + '\n');
+  write(dir, { ...port, tested: true, also });
   return dir;
 }
 
@@ -255,7 +282,13 @@ function selftest() {
   assert.equal(nearest(ports, 'neoforge', '1.21.1'), ports[1]);
   assert.equal(nearest(ports, 'forge', '1.21.1'), ports[2]);
   assert.equal(nearest(ports, 'neoforge', '26.1'), null);
+  assert.equal(nearest([{ loader: 'f', mc: '1.21.1' }, { loader: 'f', mc: '1.21.3' }], 'f', '1.21.2').mc, '1.21.3');
+  const v = (version_type, date_published) => ({ version_type, date_published });
+  assert.equal(pick([v('beta', '2'), v('release', '1')]).date_published, '1');
+  assert.equal(pick([v('alpha', '3'), v('beta', '1'), v('beta', '2')]).date_published, '2');
 
+  assert.equal(needsJava('      > Dependency requires at least JVM runtime version 25. This build uses a Java 21 JVM.'), 25);
+  assert.equal(needsJava('BUILD FAILED'), 0);
   const frame = (v) => Buffer.alloc(W * H, v);
   assert.deepEqual(judge(Buffer.concat([frame(40), frame(90)])), []);
   assert.deepEqual(judge(Buffer.concat([frame(90), frame(90)])), ['the picture is frozen']);
@@ -309,8 +342,19 @@ function selftest() {
     fs.writeFileSync(testFile(d), JSON.stringify({ hash: engineHash(film, port), ok: true }));
     const dir = save(d, out, base);
     assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'port.json'), 'utf8')).tested, true);
+    // another version with the same engine and downloads joins that port; a different one gets its own
+    const other = { ...d, mc: '1.20.2' }, test = () => {
+      fs.writeFileSync(portFile(other), JSON.stringify({ ...port, mc: '1.20.2' }));
+      fs.writeFileSync(testFile(other), JSON.stringify({ hash: engineHash(film, { ...port, mc: '1.20.2' }), ok: true }));
+    };
+    test();
+    assert.equal(save(other, out, base), dir);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'port.json'), 'utf8')).also, ['1.20.2']);
     edit(film, 'Clock.java', 'fps = 40', 'fps = 20');
-    assert.throws(() => save(d, out, base), /has not passed/);
+    assert.throws(() => save(other, out, base), /has not passed/);
+    test();
+    assert.equal(save(other, out, base), path.join(out, 'fabric-1.20.2'));
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'port.json'), 'utf8')).also, []);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

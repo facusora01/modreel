@@ -5,13 +5,12 @@ Plans, editing, music, captions and thumbnails work for every version. Only the 
 | Port | Shaders |
 |---|---|
 | Fabric 1.20.1 | Sodium, Iris |
-| Fabric 1.21.1, 1.21.3, 1.21.4, 1.21.8 | Sodium, Iris |
-| Fabric 1.21.5 | Sodium (a beta, there is no release), Iris |
-| NeoForge 1.21.1 | Sodium, Iris |
+| Fabric 1.21.1 to 1.21.8, 1.21.10 | Sodium, Iris. On 1.21.5 Sodium is a beta: there is no release |
+| NeoForge 1.21.1 to 1.21.5, 1.21.8, 1.21.10 | Sodium, Iris. Betas on 1.21.2 (both) and 1.21.5 (Sodium) |
 | Forge 1.20.1 | Embeddium, Oculus. Lightning bolts look fainter than on Fabric |
 | Forge 1.21.1 | None: those mods do not exist for it, so it films with Minecraft's own light |
 
-They are in `<skill>/studio/ports`, and `setup.mjs` picks the right one by itself. If there is none, it says so. Make it then, once: every later project on that version uses it.
+They are in `<skill>/studio/ports` (a port can serve more versions, listed in `also` in its `port.json`), and `setup.mjs` picks the right one by itself. If there is none, it says so. Make it then, once: every later project on that version uses it.
 
 ## Before you make one
 
@@ -50,6 +49,7 @@ A fix that every version needs goes in `<skill>/studio/java`, not in a port. Aft
 | Hurting, spawning, held slot, toasts | `hurtServer`, `EntitySpawnReason`, `ClientboundSetHeldSlotPacket` and `ToastManager` in 1.21.2 |
 | Reading the finished frame | From 1.21.5 on the frame is a `GpuTexture`: `Recorder` reads it through its own framebuffer |
 | Mouse over a screen | Since 1.21.5 screens read `MouseHandler.getScaledXPos` and `getScaledYPos`: without a mixin there, no tooltips |
+| Packets on the client | Since 1.21.10 they wait in their own queue: `Clock` must run `packetProcessor().processQueuedPackets()`, or the shot fails with "lockstep timeout" |
 | Saved entity data, sending packets | `ValueInput` and `ChannelFutureListener` by 1.21.8 |
 | Java | 17 up to 1.20.4, 21 up to 1.21.11, 25 from 26.1. The scripts look for it in `JAVA_HOME` and `~/.gradle/jdks` |
 
@@ -57,4 +57,6 @@ A fix that every version needs goes in `<skill>/studio/java`, not in a port. Aft
 |---|---|
 | Stops with "no title screen after 3 minutes" | Another screen is open, and the message names it. Often a mod that failed to load |
 | An actor lying down is turned a quarter | The loader gives a bed direction when there is no bed: see `BedMixin` |
+| "lockstep timeout" | The server tick or the ping marker never arrived: look at `PingMixin` and at how this version hands packets to the main thread |
+| NeoForge stops at the start with `ValidationGpuDevice cannot be cast` | Its debug layer for the graphics device, which Iris does not accept. `film.gradle` turns it off in `run-film/config/neoforge-client.toml` |
 | Every take is black, or there are no shaders | The shader mods did not load: look for them in the log |

@@ -3,8 +3,9 @@
 //   ext.modreel = [modId: 'yourmod', reel: 'your.package.film.Storyboard']
 //   apply from: rootProject.file('tools/film/film.gradle')
 // Run: gradlew runFilm [-Pshots=a,b] [-Pdraft] [-Pscan] [-Pstills=1.5,3] [-Pfps=40] [-Pvertical] [-Preel=class]; the run
-// dir is <repo root>/run-film. Works with Loom (its old and new ids), net.neoforged.moddev, net.neoforged.moddev.legacyforge and
-// net.minecraftforge.gradle 6. The engine's version is tools/film/port.json.
+// dir is <repo root>/run-film. Works with Loom (fabric-loom, net.fabricmc.fabric-loom, net.fabricmc.fabric-loom-remap),
+// net.neoforged.moddev, net.neoforged.moddev.legacyforge and net.minecraftforge.gradle 6 and 7. The engine's version
+// is tools/film/port.json.
 import java.security.MessageDigest
 
 def filmDir = rootProject.file('run-film')
@@ -14,6 +15,8 @@ def port = new groovy.json.JsonSlurper().parse(rootProject.file('tools/film/port
 def kind = ['fabric-loom', 'net.fabricmc.fabric-loom', 'net.fabricmc.fabric-loom-remap', 'net.neoforged.moddev.legacyforge',
         'net.neoforged.moddev', 'net.minecraftforge.gradle'].find { plugins.hasPlugin(it) }
 if (kind?.contains('fabric-loom')) kind = 'fabric-loom' // the newer ids of Loom take the same blocks
+// ForgeGradle 7 has no minecraft.runs of its own making: it declares the game with minecraft.dependency(...)
+def fg7 = kind == 'net.minecraftforge.gradle' && !minecraft.metaClass.respondsTo(minecraft, 'dependency').isEmpty()
 if (!kind) {
     throw new GradleException('modreel: unknown build plugin; supported: fabric-loom, net.neoforged.moddev, '
             + 'net.neoforged.moddev.legacyforge, net.minecraftforge.gradle')
@@ -92,6 +95,30 @@ if (kind == 'fabric-loom') {
         (game + user).each { run.programArgument(it) }
         if (kind.endsWith('legacyforge')) ['--mixin.config', 'modreel.mixins.json'].each { run.programArgument(it) }
     }
+} else if (fg7) {
+    // the film source set declares the game too: that gives it the runs of the mod, as runFilm<Run>
+    configurations.filmImplementation.extendsFrom(configurations.implementation)
+    configurations.filmAnnotationProcessor.extendsFrom(configurations.annotationProcessor)
+    if (sourceSets.main.output.resourcesDir == sourceSets.main.java.destinationDirectory.get().asFile) {
+        def dir = layout.buildDirectory.dir('sourcesSets/film')
+        sourceSets.film.output.resourcesDir = dir
+        sourceSets.film.java.destinationDirectory = dir
+    }
+    def client = minecraft.runs.findByName('client') ? minecraft.runs.named('client') : minecraft.runs.register('client')
+    client.configure {
+        with(sourceSets.film) {
+            workingDir = filmDir
+            it.jvmArgs(jvm)
+            // the client run may set a name already: twice is an error
+            it.args(game + (client.get().args.getOrElse([]).any { it.startsWith('--username') } ? [] : user))
+            it.args('--mixin.config', 'modreel.mixins.json')
+            mods {
+                maybeCreate(modreel.modId).source sourceSets.main
+                modreel_studio { source sourceSets.film }
+            }
+        }
+    }
+    tasks.register('runFilm') { dependsOn 'runFilmClient' }
 } else {
     // Forge 49+ wants classes and resources of a mod in one folder, when the mod's own source sets are set up so
     if (sourceSets.main.output.resourcesDir == sourceSets.main.java.destinationDirectory.get().asFile) {
@@ -160,6 +187,12 @@ tasks.register('filmSetup') {
         if (pack && port.mods) {
             props[port.mods.any { it.file.toLowerCase().contains('oculus') } ? 1 : 0].text = "enableShaders=true\nshaderPack=${pack.file}\n"
         }
+        if (kind == 'net.neoforged.moddev') {
+            // NeoForge's dev runs wrap the GPU device in a validation layer that Iris cannot cast back; players never have it
+            def client = new File(filmDir, 'config/neoforge-client.toml')
+            def lines = client.exists() ? client.readLines().findAll { !it.startsWith('enableB3DValidationLayer') } : []
+            client.text = (lines + 'enableB3DValidationLayer = false').join('\n') + '\n'
+        }
         new File(filmDir, 'options.txt').text = [
             'renderDistance:10', 'enableVsync:false', 'maxFps:260', 'tutorialStep:none', 'onboardAccessibility:false',
             'pauseOnLostFocus:false', 'guiScale:0', 'graphicsMode:1', 'renderClouds:"true"', 'particles:0',
@@ -170,4 +203,4 @@ tasks.register('filmSetup') {
         ].join('\n') + '\n'
     }
 }
-tasks.matching { it.name == 'runFilm' }.configureEach { dependsOn 'filmSetup' }
+tasks.matching { it.name == (fg7 ? 'runFilmClient' : 'runFilm') }.configureEach { dependsOn 'filmSetup' }

@@ -1,6 +1,6 @@
 ---
 name: edit
-description: Recut a video: timing, captions, languages, music. No filming.
+description: Recut a video (timing, captions, languages, music). No filming.
 argument-hint: "[video name] <what to change>"
 disable-model-invocation: true
 ---
@@ -11,7 +11,7 @@ Arguments: $ARGUMENTS
 
 # Edit
 
-Change the cut with the takes that exist. Read `<skill>/references/editing.md`, and `music.md`, `voices.md` or `look.md` if that is what changes.
+Change the cut with the takes that exist. Read `<skill>/references/editing.md`, and `music.md`, `voices.md`, `look.md` or `type.md` if that is what changes.
 
 1. Find the edit file of the video (see "Files of a video" in the root SKILL.md). If there are several and the user named none, ask which.
 2. Make the change in that file only.

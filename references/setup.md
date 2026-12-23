@@ -17,7 +17,7 @@ node <skill>/scripts/film.mjs --project <repo root> all --draft
 
 Both layouts work: a mod with `src/main` at the root, and a multi-loader repo with a `fabric/` module (`--module` picks another name). `build.gradle.kts` is not supported.
 
-`film.mjs` leaves each take in `run-film/film/<shot>.mp4`, its contact sheet in `<shot>.sheet.png`, and the full log in `run-film/film.log`. Read the log when a take is missing.
+`film.mjs` leaves each take in `run-film/film/<shot>.mp4`, its contact sheet in `<shot>.sheet.png`, and the full log in `run-film/film.log`. Read the log when a take is missing. `<shot>.take.json` records which source the take was made from: `all` compares it to skip the takes that are still good.
 
 The first run downloads Sodium, Iris and Complementary Reimagined from Modrinth into `run-film`. They are not redistributed.
 

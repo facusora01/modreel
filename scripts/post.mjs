@@ -16,6 +16,9 @@
 //   node post.mjs [--project dir] [--takes dir] [--out dir] [--edit file] [--lang en] [--preview]
 //        [--audio-only] [--nvenc] [--assets dir] [--jar file]
 //   node post.mjs --score <name> [--project dir] [--edit file] [--out dir]   (listen to one score, no takes needed)
+// "type": the typography of the captions, always pixel text (keys in type.mjs).
+//   node post.mjs --specimen <options.json> --shot <name> --t <sec> [--project dir] [--edit file] [--out file.png]
+//        (options.json: { "name": <type>, ... }; draws a title, a lower and a stamp of each option on a frame to compare)
 //   node post.mjs --gif <shot> <in> <out> [name]
 //   node post.mjs --selftest
 import fs from 'node:fs';
@@ -27,6 +30,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { INST, score, noteName } from './music.mjs';
 import { readProps } from './lib.mjs';
+import { fontFor, paint, rgba, typeOf } from './type.mjs';
 
 let ROOT = process.cwd(); // the mod repo; main() sets it from --project
 export const setProject = (p) => { ROOT = path.resolve(p); };
@@ -129,6 +133,8 @@ export function resolveTime(v, tl, isEnd) {
   const c = isEnd ? cs[cs.length - 1] : cs[0];
   return (isEnd ? c.start + c.dur : c.start) + (m[2] ? +m[2] : 0);
 }
+// a volume over 1 only carries a sound further (thunder is 10000), it does not make it louder
+export const sfxLevel = (e) => Math.min(1, e.volume ?? 1) * (e.gain ?? 1);
 const clipIndex = (tl, ref) => (typeof ref === 'number' ? ref : tl.clips.findIndex((c) => c.shot === ref));
 
 // "Hola *mundo*" -> [{ch, acc}]
@@ -272,11 +278,11 @@ function findJar(arg) {
   if (!j) throw new Error('client jar not found, pass --jar or set MC_JAR');
   return j;
 }
-let FONT;
-export function loadFont(jarArg) {
-  if (FONT) return FONT;
+const FONTS = {}, JSONS = { minecraft: 'include/default', illager: 'illageralt' };
+export function loadFont(jarArg, name = 'minecraft') {
+  if (FONTS[name]) return FONTS[name];
   const FONT_DIR = path.join(ROOT, 'run-film/font');
-  const pre = 'assets/minecraft/', jf = pre + 'font/include/default.json', cf = path.join(FONT_DIR, jf);
+  const pre = 'assets/minecraft/', jf = pre + `font/${JSONS[name]}.json`, cf = path.join(FONT_DIR, jf);
   if (!fs.existsSync(cf)) {
     const jar = findJar(jarArg), got = zipRead(jar, [jf]);
     const prov = JSON.parse(got[jf].toString()).providers.filter((p) => p.type === 'bitmap');
@@ -301,7 +307,12 @@ export function loadFont(jarArg) {
     }));
   }
   glyphs.set(' ', { a: new Uint8Array(0), w: 0, h: 0, asc: 7, adv: 4 });
-  return (FONT = glyphs);
+  return (FONTS[name] = glyphs);
+}
+// font and textCv options for `text` in one caption style; `base` is what the style paints on its own
+export function dress(type, style, text, dir, jar, base) {
+  const t = typeOf(type, style, dir), s = t.caps ? text.toUpperCase() : text;
+  return { t, text: s, font: fontFor(t, s.replaceAll('*', ''), (n) => loadFont(jar, n), log), o: paint(t, base) };
 }
 export const advOf = (f) => (ch) => (f.get(ch) || f.get('?')).adv;
 
@@ -329,9 +340,9 @@ const OUTLINE = [22, 14, 8];
 
 // text at font resolution (1 px = 1 font pixel): ink, 1px drop shadow, optional 1px outline
 export function textCv(lines, font, o) {
-  const adv = advOf(font), PITCH = 12, B = 10, p = o.outline ? 2 : 1;
+  const adv = advOf(font), PITCH = font.pitch ?? 12, B = font.base ?? 10, p = o.outline ? 2 : 1;
   const lw = lines.map((l) => l.reduce((a, c) => a + adv(c.ch), 0) - (l.length ? 1 : 0));
-  const cv = newCv(Math.max(...lw) + 2 * p, (lines.length - 1) * PITCH + 12 + 2 * p);
+  const cv = newCv(Math.max(...lw) + 2 * p, lines.length * PITCH + 2 * p);
   const ink = new Uint8Array(cv.w * cv.h * 4), mask = new Uint8Array(cv.w * cv.h);
   lines.forEach((l, i) => {
     let x = p + ((Math.max(...lw) - lw[i]) >> 1);
@@ -350,13 +361,14 @@ export function textCv(lines, font, o) {
   if (o.outline) for (let y = 0; y < cv.h; y++) for (let x = 0; x < cv.w; x++)
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (at(both, x + dx, y + dy)) { put(x, y, o.outlineCol || OUTLINE); dy = dx = 2; }
   for (let y = 0; y < cv.h; y++) for (let x = 0; x < cv.w; x++) {
-    if (!o.outline && at(mask, x - 1, y - 1)) put(x, y, dark(ink.subarray(((y - 1) * cv.w + x - 1) * 4, ((y - 1) * cv.w + x - 1) * 4 + 3), .25));
+    if (!o.outline && o.shadow !== false && at(mask, x - 1, y - 1)) put(x, y, dark(ink.subarray(((y - 1) * cv.w + x - 1) * 4, ((y - 1) * cv.w + x - 1) * 4 + 3), .25));
     if (mask[y * cv.w + x]) cv.d.set(ink.subarray((y * cv.w + x) * 4, (y * cv.w + x) * 4 + 4), (y * cv.w + x) * 4);
   }
   return cv;
 }
-function block(text, font, scale, o) {
-  const chars = parseMarkup(text), maxW = Math.min(1600, W * .9), s = fitScale(chars, maxW, scale, advOf(font));
+function block(raw, scale, base, { type, style, dir, jar }) {
+  const { text, font, o } = dress(type, style, raw, dir, jar, base), want = Math.max(1, Math.round(scale * 7 / font.cap));
+  const chars = parseMarkup(text), maxW = Math.min(1600, W * .9), s = fitScale(chars, maxW, want, advOf(font));
   return upscale(textCv(wrap(chars, Math.floor(maxW / s), advOf(font)), font, o), s);
 }
 function stack(blocks, gap) {
@@ -366,24 +378,49 @@ function stack(blocks, gap) {
   return cv;
 }
 // returns {cv} for a caption in one language
-function captionSprite(cap, lang, font) {
+function captionSprite(cap, lang, ty) { // ty: { type, dir, jar }
   const text = cap[lang] ?? cap.en, subT = cap.sub && (cap.sub[lang] ?? cap.sub.en);
   if (!text) return null;
-  const st = cap.style || 'lower';
+  const st = cap.style || 'lower', at = { ...ty, style: st };
   if (st === 'lower') {
-    const parts = [block(text, font, 6, {})];
-    if (subT) parts.push(block(subT, font, 5, { fill: [214, 214, 214] }));
+    const box = typeOf(ty.type, st, ty.dir).box ?? '#08060eaa';
+    const parts = [block(text, 6, {}, at)];
+    if (subT) parts.push(block(subT, 5, { fill: [214, 214, 214] }, at));
     const inner = stack(parts, 12), px = 30, py = 18, cv = newCv(inner.w + 2 * px, inner.h + 2 * py);
-    for (let i = 0; i < cv.d.length; i += 4) cv.d.set([8, 6, 14, 170], i);
+    if (box) for (let i = 0, c = rgba(box); i < cv.d.length; i += 4) cv.d.set(c, i);
     for (const [row, cut] of [[0, 2], [1, 1]]) for (let r = 0; r < 6; r++) for (let c = 0; c < cut * 6; c++)
       for (const [x, y] of [[c, row * 6 + r], [cv.w - 1 - c, row * 6 + r], [c, cv.h - 1 - row * 6 - r], [cv.w - 1 - c, cv.h - 1 - row * 6 - r]]) cv.d[(y * cv.w + x) * 4 + 3] = 0;
     blit(cv, inner, px, py);
     return cv;
   }
   const big = st === 'stamp' ? 10 : st === 'end' ? 10 : 12;
-  const parts = [block(text, font, big, { outline: true })];
-  if (subT) parts.push(block(subT, font, 5, { outline: true, fill: st === 'end' ? ACCENT : WHITE }));
+  const parts = [block(text, big, { outline: true }, at)];
+  if (subT) parts.push(block(subT, 5, { outline: true, fill: st === 'end' ? ACCENT : WHITE }, at));
   return stack(parts, 24);
+}
+
+// Options of typography side by side: each one draws a title, a lower and a stamp of the video on the same frame
+function specimen(edit, options, o) {
+  const names = Object.keys(options), src = path.join(o.takes, o.shot + '.mp4'), lang = (edit.langs || ['en'])[0];
+  if (!names.length) throw new Error('no options to draw');
+  if (!fs.existsSync(src)) throw new Error('--shot needs a take: ' + src);
+  const said = (st, dflt) => (edit.captions || []).find((c) => (c.style || 'lower') === st && (c[lang] ?? c.en)) || { style: st, en: dflt };
+  const caps = [['title', 'The *title*', .24], ['stamp', '*BOOM!*', .56], ['lower', '*Ana:* Who is there? 0123', .84]].map(([st, d, y]) => [said(st, d), y]);
+  mkdir(path.dirname(o.out));
+  const tmp = o.out + '.tmp.png';
+  ff(['-ss', String(o.t), '-i', src, '-frames:v', '1', '-vf', `scale=${W}:${H}`, tmp]);
+  const bg = pngRead(fs.readFileSync(tmp)), cols = Math.min(names.length, H > W ? 4 : 2), rows = Math.ceil(names.length / cols);
+  const cv = newCv(cols * W, rows * H);
+  names.forEach((n, i) => {
+    const x0 = (i % cols) * W, y0 = Math.floor(i / cols) * H, mid = (s, y) => blit(cv, s, Math.round(x0 + (W - s.w) / 2), Math.round(y0 + H * y - s.h / 2));
+    blit(cv, { w: bg.w, h: bg.h, d: bg.data }, x0, y0);
+    for (const [c, y] of caps) mid(captionSprite(c, lang, { type: options[n], dir: o.dir, jar: o.jar }), y);
+    blit(cv, block(n, 5, { outline: true }, { style: 'lower', jar: o.jar }), x0 + 24, y0 + 24);
+  });
+  pngWrite(tmp, cv.w, cv.h, cv.d);
+  ff(['-i', tmp, '-vf', `scale=${cols * W / 2}:-2:flags=area`, o.out]);
+  fs.rmSync(tmp);
+  return o.out;
 }
 
 // ---------- audio ----------
@@ -562,7 +599,7 @@ function buildAudio(edit, tl, takes, work, A, music, { langs, perLang, caps, voi
     for (const e of js) {
       const t = mapTime(c, e.t);
       if (t === undefined || mute.some((m) => strip(e.event).startsWith(strip(m)) || strip(e.file).startsWith(strip(m)))) continue;
-      place(e.file, t, (e.volume ?? 1) * (e.gain ?? 1) * (edit.sfxGain ?? 1), e.pitch ?? 1, e.pan);
+      place(e.file, t, sfxLevel(e) * (edit.sfxGain ?? 1), e.pitch ?? 1, e.pan);
     }
   }
   for (const x of edit.extraSounds || []) {
@@ -627,13 +664,13 @@ function capFilter(cap, i, k, S, D, big) { // sprite input k -> overlay settings
 function renderVideo(edit, tl, audio, o) {
   const takes = o.takes, args = ['-hide_banner', '-y', '-v', 'error'];
   const sprites = [], langs = o.langs;
-  const font = loadFont(o.jar);
+  const ty = { type: edit.type, dir: o.dir, jar: o.jar };
   tl.clips.forEach((c) => args.push('-ss', String(c.in), '-t', String(c.out - c.in + .1), '-i', path.join(takes, c.shot + '.mp4')));
   let nIn = tl.clips.length;
   const spr = {};
   const dur = (L, i) => capDur(o.caps[i], o.voices[L][i]?.len);
   for (const L of langs) o.caps.forEach((c, i) => {
-    const cv = captionSprite(c, L, font);
+    const cv = captionSprite(c, L, ty);
     if (!cv) return;
     const f = path.join(o.work, `cap-${L}-${i}.png`);
     pngWrite(f, cv.w, cv.h, cv.d);
@@ -716,6 +753,7 @@ function selftest() {
   assert.equal(resolveTime('b', tl, false), 1.5);
   assert.equal(resolveTime('b+1', tl, false), 2.5);
   assert.equal(resolveTime('b', tl, true), 3.5);
+  assert.deepEqual([sfxLevel({ volume: 10000, gain: .5 }), sfxLevel({ volume: .5, gain: .5 }), sfxLevel({})], [.5, .25, 1]);
   assert.equal(clampPitch(0.1), .5); assert.equal(clampPitch(3), 2); assert.equal(clampPitch(1.2), 1.2);
   const adv = () => 6, lines = (t, w) => wrap(parseMarkup(t), w, adv).map((l) => l.map((c) => c.ch).join(''));
   assert.deepEqual(lines('uno dos tres cuatro', 24), ['uno', 'dos', 'tres', 'cuatro']);
@@ -805,7 +843,7 @@ function main() {
   for (let i = 0; i < argv.length; i++) {
     if (argv[i].startsWith('--')) {
       const k = argv[i].slice(2);
-      opt[k] = ['project', 'takes', 'out', 'edit', 'lang', 'assets', 'jar', 'score'].includes(k) ? argv[++i] : true;
+      opt[k] = ['project', 'takes', 'out', 'edit', 'lang', 'assets', 'jar', 'score', 'specimen', 'shot', 't'].includes(k) ? argv[++i] : true;
       if (k === 'gif') { opt.gif = argv.slice(i + 1, i + 4); i += 3; if (argv[i + 1] && !argv[i + 1].startsWith('--')) opt.gifName = argv[++i]; }
     } else rest.push(argv[i]);
   }
@@ -817,6 +855,7 @@ function main() {
   const vertical = edit ? edit.format === 'vertical' : opt.vertical;
   const takes = path.resolve(opt.takes || path.join(ROOT, vertical ? 'run-film/film-vertical' : 'run-film/film')), out = path.resolve(opt.out || path.join(takes, 'out'));
   if (opt.gif) return log('wrote', makeGif(takes, out, opt.gif[0], +opt.gif[1], +opt.gif[2], opt.gifName));
+  if (opt.specimen) return log('wrote', specimen(edit, readJson(path.resolve(opt.specimen)), { takes, dir: path.dirname(editFile), jar: opt.jar, shot: opt.shot, t: opt.t || 0, out: path.resolve(opt.out || path.join(out, 'type.png')) }));
   if (opt.score) { // one score alone, once through plus 1 s for the last notes to ring
     const m = musicEntry({ score: opt.score, loop: false, fadeIn: 0, fadeOut: 0 }, readScores(edit, path.dirname(editFile)));
     const work = path.join(out, '.work'), raw = path.join(work, 'score.wav');
@@ -832,6 +871,7 @@ function main() {
   for (const c of tl.clips) if (!fs.existsSync(path.join(takes, c.shot + '.mp4'))) throw new Error('missing take ' + c.shot + '.mp4');
   const barTop = barHeight(edit) / H;
   for (const c of [{}, ...tl.clips]) lookFilter(c, edit);
+  for (const s of ['title', 'lower', 'stamp', 'end']) typeOf(edit.type, s, path.dirname(editFile));
   const caps = (edit.captions || []).map((c) => {
     const i = clipIndex(tl, c.clip);
     if (i < 0) throw new Error('caption clip not found: ' + c.clip);
@@ -844,7 +884,7 @@ function main() {
   const music = loadMusic(edit, path.dirname(editFile));
   const audio = buildAudio(edit, tl, takes, work, findAssets(opt.assets), music, { langs, perLang, caps, voices });
   if (opt['audio-only']) return log('audio at', [...new Set(Object.values(audio))].join(', '));
-  const files = renderVideo(edit, tl, audio, { takes, out, work, langs, caps, voices, jar: opt.jar, preview: opt.preview, nvenc: opt.nvenc });
+  const files = renderVideo(edit, tl, audio, { takes, out, work, langs, caps, voices, dir: path.dirname(editFile), jar: opt.jar, preview: opt.preview, nvenc: opt.nvenc });
   const el = (Date.now() - t0) / 1000;
   if (!music.length) { // game sounds alone, to add music in postproduction
     for (const L of perLang ? langs : langs.slice(0, 1)) {

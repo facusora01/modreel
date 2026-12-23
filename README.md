@@ -116,7 +116,7 @@ Or use your own words with `/modreel`.
 ## How it works
 
 1. **Plan.** Claude reads your mod, or your premise, and writes the script. You approve it.
-2. **Film drafts.** Minecraft opens and plays the scene. Claude checks a contact sheet of every take, like the one below, and films again only the shots that went wrong.
+2. **Film drafts.** Minecraft opens and rehearses each scene, so nobody gets stuck behind a wall on film. Then it films it. Claude checks a contact sheet of every take, like the one below, and films again only the shots that went wrong.
 3. **Preview.** You watch a quick cut and say what to change.
 4. **Final.** Everything is filmed in full quality and rendered, one file per language.
 
@@ -155,7 +155,7 @@ Restart Claude Code and type `/modreel:`. The folder loads as a plugin, which gi
 
 **You need**
 
-- [Claude Code](https://claude.com/claude-code), Node 18 or newer, [ffmpeg](https://ffmpeg.org) on the path, and JDK 17
+- [Claude Code](https://claude.com/claude-code), Node 18 or newer, [ffmpeg](https://ffmpeg.org) 7 or newer on the path, and JDK 17
 - A graphics card that runs shaders. It opens a real game window while it films
 - For a mod: a Fabric module for **Minecraft 1.20.1**. For a story: nothing else
 

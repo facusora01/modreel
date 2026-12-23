@@ -1,0 +1,46 @@
+{
+  "name": "last-lamp",
+  "langs": ["en", "es"],
+  "bars": true,
+  "fadeIn": 0.8,
+  "fadeOut": 1.2,
+  "levels": {"entity.lightning_bolt": 0.3, "weather.rain": 0.2},
+  "clips": [
+    {"shot": "place", "in": 0, "out": 7},
+    {"shot": "door", "in": 0.3, "out": 4.8},
+    {"shot": "walk", "in": 0.5, "out": 5.5},
+    {"shot": "flash", "in": 0.3, "out": 4.3},
+    {"shot": "cat", "in": 0, "out": 3.5},
+    {"shot": "hands", "in": 0.5, "out": 5.5},
+    {"shot": "dawn", "in": 0, "out": 7, "look": "warm", "transition": {"type": "fadeblack", "d": 0.8}}
+  ],
+  "captions": [
+    {"clip": "place", "t": 1.0, "d": 3.2, "style": "title", "en": "The last *lamp*", "es": "La última *lámpara*"},
+    {"clip": "door", "t": 1.6, "d": 2.6, "style": "lower", "en": "*Ana:* Not tonight...", "es": "*Ana:* Esta noche no..."},
+    {"clip": "flash", "t": 0.3, "d": 1.4, "style": "lower", "en": "*Ana:* Who is there?", "es": "*Ana:* ¿Quién anda ahí?"},
+    {"clip": "dawn", "t": 3.4, "d": 2.8, "style": "lower", "en": "Nobody waits *alone* here.", "es": "Acá nadie espera *solo*."}
+  ],
+  "scores": {
+    "storm": {
+      "bpm": 60, "volume": [0.8, 1], "loop": false,
+      "tracks": [
+        {"inst": "didg", "v": 0.4, "notes": "D2:4 | D2:4 | A#1:4 | A1:4", "repeat": 5},
+        {"inst": "harp", "v": 0.6, "notes": "D4:1 F4:1 E4:2 | r:4 | D4:1 F4:1 G4:.5 F4:.5 E4:1 | r:4", "repeat": 5},
+        {"inst": "iron", "v": 0.35, "from": 8, "notes": "A3:.5 D4:.5 A3:.5 D4:.5 A3:.5 D4:.5 A3:.5 D4:.5 | A#3:.5 D4:.5 A#3:.5 D4:.5 A3:.5 C#4:.5 A3:.5 C#4:.5", "repeat": 6},
+        {"inst": "bd", "v": 0.5, "from": 12, "notes": "x:1 x:3", "repeat": 6}
+      ]
+    },
+    "home": {
+      "bpm": 72, "volume": [0.7, 1], "loop": false,
+      "tracks": [
+        {"inst": "flute", "v": 0.5, "notes": "D5:1 F#5:1 E5:2 | D5:1 F#5:1 A5:2 | B5:1 A5:1 F#5:1 E5:1 | D5:4"},
+        {"inst": "harp", "v": 0.4, "notes": "D4:.5 A4:.5 F#4:.5 A4:.5 D4:.5 A4:.5 F#4:.5 A4:.5 | D4:.5 A4:.5 F#4:.5 A4:.5 D4:.5 A4:.5 F#4:.5 A4:.5 | G3:.5 D4:.5 B3:.5 D4:.5 A3:.5 E4:.5 C#4:.5 E4:.5 | D4+F#4+A4:4"},
+        {"inst": "bass", "v": 0.6, "notes": "D3:4 | F#2:4 | G2:2 A2:2 | D2:4"}
+      ]
+    }
+  },
+  "music": [
+    {"score": "storm", "from": "start", "to": "flash-2.4", "gain": 0.8, "fadeIn": 1.5, "fadeOut": 0.05},
+    {"score": "home", "from": "hands+2", "to": "end", "gain": 0.8, "fadeIn": 0.3, "fadeOut": 1.5}
+  ]
+}

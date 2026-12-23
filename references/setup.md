@@ -1,6 +1,6 @@
 # Setup
 
-Needs: Node 18 or newer, ffmpeg on the path, JDK 17, a Fabric module for Minecraft 1.20.1 in the mod's repo, and a graphics card that runs shaders. It opens a real game window while filming.
+Needs: Node 18 or newer, ffmpeg 7 or newer on the path, JDK 17, a Fabric module for Minecraft 1.20.1 in the mod's repo, and a graphics card that runs shaders. It opens a real game window while filming.
 
 ```
 node <skill>/scripts/setup.mjs --project <repo root> --langs en,es

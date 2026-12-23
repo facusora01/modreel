@@ -3,5 +3,5 @@ node_modules/
 *.jpg
 *.log
 .DS_Store
-!docs/media/*.mp4
+!examples/*/output/*
 !docs/media/*.jpg

@@ -69,6 +69,29 @@ export function putEngine(staged, film) {
   fs.rmSync(staged, { recursive: true, force: true });
 }
 
+// resource pack format of each version that changed it (version.json of the game's jar)
+const FORMATS = [['1.17', 7], ['1.18', 8], ['1.19', 9], ['1.19.3', 12], ['1.19.4', 13], ['1.20', 15], ['1.20.2', 18], ['1.20.3', 22],
+  ['1.20.5', 32], ['1.21', 34], ['1.21.2', 42], ['1.21.4', 46], ['1.21.5', 55], ['1.21.6', 63], ['1.21.7', 64], ['1.21.9', 69],
+  ['1.21.11', 75], ['26.1', 84], ['26.2', 88], ['26.3', 97], ['26.4', 104]];
+export const versionNumber = (mc) => String(mc).split('.').reduce((n, x, i) => n + (parseInt(x, 10) || 0) * 1000 ** (2 - i), 0);
+export function packMeta(mc) {
+  const at = versionNumber(mc), format = FORMATS.findLast(([v]) => versionNumber(v) <= at)?.[1] ?? FORMATS[0][1];
+  // 1.21.9 (format 69) replaced pack_format with a range
+  const range = format < 69 ? { pack_format: format } : { min_format: format, max_format: format };
+  return JSON.stringify({ pack: { description: 'modreel studio', ...range } }, null, 2) + '\n';
+}
+
+/** The port of a loader and version: the folder of that name, or one that lists the version in "also". */
+export function findPort(loader, mc, ports = PORTS) {
+  for (const key of fs.existsSync(ports) ? fs.readdirSync(ports) : []) {
+    const file = path.join(ports, key, 'port.json');
+    if (!fs.existsSync(file)) continue;
+    const port = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (port.loader === loader && (port.mc === mc || port.also?.includes(mc))) return { key, dir: path.join(ports, key), port };
+  }
+  return null;
+}
+
 /** Everything but the engine: metadata, gradle, the port that film.gradle reads, and the user's own files. */
 export function wire(d, port, o = {}) {
   const rel = (...p) => path.relative(d.root, path.join(d.dir, ...p)).replaceAll('\\', '/');
@@ -85,7 +108,7 @@ export function wire(d, port, o = {}) {
   // Forge stops at a "loading warnings" screen for a mod without one
   const mcmeta = path.join(res, 'pack.mcmeta');
   if (d.loader === 'fabric') fs.rmSync(mcmeta, { force: true });
-  else fs.copyFileSync(path.join(STUDIO, 'resources/pack.mcmeta'), mcmeta);
+  else fs.writeFileSync(mcmeta, packMeta(d.mc));
   fs.mkdirSync(path.join(d.root, 'tools/film'), { recursive: true });
   fs.copyFileSync(path.join(STUDIO, 'film.gradle'), path.join(d.root, MARK));
   fs.writeFileSync(path.join(d.root, 'tools/film/port.json'), JSON.stringify(port, null, 2) + '\n');
@@ -133,16 +156,17 @@ export function target(project, module) {
 
 export function setup(project, o = {}) {
   const d = target(project, o.module), key = `${d.loader}-${d.mc}`;
-  const dir = path.join(PORTS, key), file = path.join(dir, 'port.json');
+  const found = findPort(d.loader, d.mc);
   const start = `run: node port.mjs start --project ${project}${d.module ? ' --module ' + d.module : ''}`;
-  if (!fs.existsSync(file)) throw new Error(`no port of the engine for ${key} yet; ${start}`);
-  const s = stageEngine(path.join(dir, 'engine.patch'));
+  if (!found) throw new Error(`no port of the engine for ${key} yet; ${start}`);
+  const s = stageEngine(path.join(found.dir, 'engine.patch'));
   if (s.rejected.length) {
     fs.rmSync(s.dir, { recursive: true, force: true });
     throw new Error(`the port ${key} no longer applies to the engine; ${start}`);
   }
   putEngine(s.dir, path.join(d.dir, 'src/film'));
-  wire(d, JSON.parse(fs.readFileSync(file, 'utf8')), o);
+  const { also, ...port } = found.port; // installed, it says the project's own version
+  wire(d, { ...port, mc: d.mc, java: javaFor(d.mc) }, o);
   return d;
 }
 
@@ -210,6 +234,12 @@ function selftest() {
   assert.deepEqual(['1.17', '1.20.4', '1.20.5', '1.21.11', '26.1'].map(javaFor), [17, 17, 21, 21, 25]);
   assert.throws(() => javaFor('1.16.5'), /1\.17 or newer/);
   assert.ok(findJdk(17));
+  assert.ok(packMeta('1.21.1').includes('"pack_format": 34'));
+  assert.ok(packMeta('1.21.10').includes('"min_format": 69') && !packMeta('1.21.10').includes('pack_format'));
+  assert.ok(packMeta('26.1.2').includes('"max_format": 84'));
+  put('ports/fabric-1.21.8/port.json', '{"loader":"fabric","mc":"1.21.8","also":["1.21.6"]}');
+  assert.equal(findPort('fabric', '1.21.6', path.join(tmp, 'ports')).key, 'fabric-1.21.8');
+  assert.equal(findPort('neoforge', '1.21.6', path.join(tmp, 'ports')), null);
   assert.equal(fill('a __X__ __Y__', { X: 1 }), 'a 1 __Y__');
 
   // wiring a toml project, and an old ext.modreel line getting the storyboard's name

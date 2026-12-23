@@ -177,11 +177,11 @@ Then, in your mod's repo:
 
 ### Minecraft versions
 
-| | 1.20.1 | 1.21.1 | 1.21.3, 1.21.4, 1.21.5, 1.21.8 |
-|---|---|---|---|
-| **Fabric** | Yes | Yes | Yes |
-| **NeoForge** | Use Forge | Yes | Not yet |
-| **Forge** | Yes | Yes, without shaders | Not yet |
+| | 1.20.1 | 1.21.1 | 1.21.2 to 1.21.5 | 1.21.6, 1.21.7 | 1.21.8, 1.21.10 |
+|---|---|---|---|---|---|
+| **Fabric** | Yes | Yes | Yes | Yes | Yes |
+| **NeoForge** | Use Forge | Yes | Yes | Not yet | Yes |
+| **Forge** | Yes | Yes, without shaders | Not yet | Not yet | Not yet |
 
 These are filmed and checked. For any other version from 1.17 on, Claude adapts the film engine the first time: it fixes the code, films four test shots, looks at them, and keeps the result for the next time. The further the version is from these, the more work it takes.
 

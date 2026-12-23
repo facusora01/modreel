@@ -1,0 +1,26 @@
+{
+  "loader": "neoforge",
+  "mc": "1.21.8",
+  "java": 21,
+  "mods": [
+    {
+      "file": "sodium-neoforge-0.7.2+mc1.21.8.jar",
+      "url": "https://cdn.modrinth.com/data/AANobbMI/versions/lgWRGiHv/sodium-neoforge-0.7.2%2Bmc1.21.8.jar",
+      "sha512": "601a1da59945655048d66dc9cfc1a2a386c587074e7f707a7c0d9034940a87bf2e628c0b5fab708eaeeaeb01d8b82f5b2cb016f5867e2bf766a1f081ac75ef03"
+    },
+    {
+      "file": "iris-neoforge-1.9.6+mc1.21.8.jar",
+      "url": "https://cdn.modrinth.com/data/YL57xq9U/versions/T06etL58/iris-neoforge-1.9.6%2Bmc1.21.8.jar",
+      "sha512": "43f5117f13b6745fead2899df971d009ef5707b33b2a78ea552a853d0cbce0dc0e16bd7f389caff200b34d33656b7a8619fb3faefc0865b7c1dd47abf65b606a"
+    }
+  ],
+  "shaderpack": {
+    "file": "ComplementaryReimagined_r5.10.1.zip",
+    "url": "https://cdn.modrinth.com/data/HVnmMxH1/versions/fokAwHpM/ComplementaryReimagined_r5.10.1.zip",
+    "sha512": "0dd864b05e7682b7321111ffce667b7599bf61f8e99a53790a5fd6911cd16809e4b8f381b5d6b316e930e14eafafe1eb8b6e69a99c51459f931078edb224321e"
+  },
+  "notes": [
+    "started from fabric-1.21.8"
+  ],
+  "tested": true
+}

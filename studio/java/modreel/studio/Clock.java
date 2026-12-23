@@ -31,6 +31,8 @@ public final class Clock {
     private static int sent;
     private static volatile int done;
     private static boolean acquired;
+    /** Why the lockstep gave up, or null: the shot fails with it. */
+    static volatile String stuck;
 
     private Clock() {
     }
@@ -44,6 +46,7 @@ public final class Clock {
         issued = 0;
         sent = 0;
         done = 0;
+        stuck = null;
         rolling = true;
     }
 
@@ -77,7 +80,8 @@ public final class Clock {
                 // run the packets that arrived
             }
             if (System.nanoTime() > end) {
-                Film.LOG.error("lockstep timeout, going free");
+                stuck = "lockstep timeout, the server did not finish its tick in 30 s";
+                Film.LOG.error(stuck);
                 rolling = false;
                 return;
             }

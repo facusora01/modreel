@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -216,6 +217,7 @@ public final class Film {
             }
             case WARM -> {
                 follow(mc, 0);
+                if (Clock.stuck != null) stage.fail(Clock.stuck);
                 if (stage.failure != null) {
                     failed(mc, "before the take");
                     return;
@@ -231,6 +233,7 @@ public final class Film {
             }
             case TAKE -> {
                 follow(mc, Director.time());
+                if (Clock.stuck != null) stage.fail(Clock.stuck);
                 if (stage.failure != null) {
                     double t = Director.time();
                     Recorder.end();
@@ -267,6 +270,7 @@ public final class Film {
         Director.takeStart = -1;
         MinecraftServer server = mc.getSingleplayerServer();
         Stage done = stage;
+        requireAnswer(server);
         server.submit(done::cleanup).join();
         mc.particleEngine.setLevel(mc.level);
         mc.getSoundManager().stop();
@@ -274,6 +278,16 @@ public final class Film {
         mc.gui.setOverlayMessage(Component.empty(), false);
         mc.gui.getChat().clearMessages(false);
         mc.gui.getBossOverlay().reset();
+    }
+
+    /** A server that no longer answers would keep every join, and mc.stop(), waiting for ever: end the run. */
+    private static void requireAnswer(MinecraftServer server) {
+        try {
+            server.submit(() -> { }).get(60, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            LOG.error("film failed: the server does not answer, the run stops here", e);
+            Runtime.getRuntime().halt(1);
+        }
     }
 
     /** The real local player is a spectator that rides along under the camera, so chunks and shader brightness follow. */

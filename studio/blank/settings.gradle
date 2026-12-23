@@ -1,12 +1,1 @@
-pluginManagement {
-    repositories {
-        maven { url = 'https://maven.fabricmc.net/' }
-        mavenCentral()
-        gradlePluginPortal()
-    }
-    // the versions are in gradle.properties, so that a story can use another Minecraft
-    plugins {
-        id 'fabric-loom' version "${loom_version}"
-    }
-}
 rootProject.name = 'story'

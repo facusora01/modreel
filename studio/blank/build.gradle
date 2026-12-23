@@ -1,13 +1,27 @@
 // An empty Fabric mod: the place where a story with no mod of its own is filmed.
-plugins {
-    id 'fabric-loom'
+// 26.1 and newer ship with readable names: another Loom plugin, a newer Loom, no mappings and no remapping.
+def obfuscated = minecraft_version.startsWith('1.')
+
+buildscript {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    dependencies {
+        def loom = !project.minecraft_version.startsWith('1.') ? project.loom_version_26 : project.java_version == '17' ? project.loom_version_17 : project.loom_version
+        classpath "net.fabricmc:fabric-loom:${loom}"
+    }
 }
+
+apply plugin: obfuscated ? 'fabric-loom' : 'net.fabricmc.fabric-loom'
 
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
-    mappings loom.officialMojangMappings()
-    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
+    if (obfuscated) mappings loom.officialMojangMappings()
+    // other mods: modImplementation up to 1.21.x, implementation from 26.1
+    add obfuscated ? 'modImplementation' : 'implementation', "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    add obfuscated ? 'modImplementation' : 'implementation', "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
 }
 
 tasks.withType(JavaCompile).configureEach {

@@ -1,0 +1,28 @@
+{
+  "loader": "neoforge",
+  "mc": "1.21.2",
+  "java": 21,
+  "mods": [
+    {
+      "file": "sodium-neoforge-0.6.0-beta.3+mc1.21.2.jar",
+      "url": "https://cdn.modrinth.com/data/AANobbMI/versions/yExcQU0x/sodium-neoforge-0.6.0-beta.3%2Bmc1.21.2.jar",
+      "sha512": "ca69158570b65f15b90dfe3e64da03430f1e7aac96882189f2fd2faf2cc309fec6bcd91c4f6ebada94f593597d7f2eb92234685cfc2a5e2d6a48f2ef8624ff04"
+    },
+    {
+      "file": "iris-neoforge-1.8.0-beta.6+mc1.21.2.jar",
+      "url": "https://cdn.modrinth.com/data/YL57xq9U/versions/C15qY9cE/iris-neoforge-1.8.0-beta.6%2Bmc1.21.2.jar",
+      "sha512": "13d96b8168051995c87dcc8f0618d010756af0320e799c0d6987ced88e5dce1040ae4c8951a2c3cc1d77357fd34926a3331bacf2091dd3461aab05b98e886cf5"
+    }
+  ],
+  "shaderpack": {
+    "file": "ComplementaryReimagined_r5.10.1.zip",
+    "url": "https://cdn.modrinth.com/data/HVnmMxH1/versions/fokAwHpM/ComplementaryReimagined_r5.10.1.zip",
+    "sha512": "0dd864b05e7682b7321111ffce667b7599bf61f8e99a53790a5fd6911cd16809e4b8f381b5d6b316e930e14eafafe1eb8b6e69a99c51459f931078edb224321e"
+  },
+  "notes": [
+    "sodium for neoforge 1.21.2: no release there, beta mc1.21.2-0.6.0-beta.3-neoforge",
+    "iris for neoforge 1.21.2: no release there, beta 1.8.0-beta.6+1.21.2-neoforge",
+    "started from fabric-1.21.3"
+  ],
+  "tested": true
+}

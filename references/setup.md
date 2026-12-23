@@ -43,9 +43,9 @@ cp -r <skill>/studio/blank <new folder>
 node <skill>/scripts/setup.mjs --project <new folder> --langs es
 ```
 
-It is Fabric 1.20.1. For 1.21.1, before setup, write in its `gradle.properties` `minecraft_version=1.21.1`, `java_version=21` and `fabric_version=0.116.19+1.21.1`, and the version in `fabric.mod.json`. Use it only when the story needs blocks or mobs of that version.
+It is Fabric 1.20.1. For another version, before setup, write in its `gradle.properties` `minecraft_version`, `java_version` (21 for 1.20.5 to 1.21.x, 25 from 26.1) and the `fabric_version` of [Fabric API](https://modrinth.com/mod/fabric-api) for it, such as `0.116.19+1.21.1`, and the version in `fabric.mod.json`. Use it only when the story needs blocks or mobs of that version.
 
-Make it a git repo, because the plans, the storyboard and `series.md` live there. The mod hooks in `Storyboard` stay empty. Other mods with decoration blocks or creatures go in as `modImplementation` dependencies in its `build.gradle`.
+Make it a git repo, because the plans, the storyboard and `series.md` live there. The mod hooks in `Storyboard` stay empty. Other mods with decoration blocks or creatures go in as `modImplementation` dependencies (`implementation` from 26.1) in its `build.gradle`.
 
 ## Git
 

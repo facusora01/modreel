@@ -258,70 +258,8 @@ index 366b6e5..dd7b9b4 100644
          }
      }
  
-diff --git b/java/modreel/studio/Drawn.java b/java/modreel/studio/Drawn.java
-new file mode 100644
-index 0000000..57a62f1
---- /dev/null
-+++ b/java/modreel/studio/Drawn.java
-@@ -0,0 +1,56 @@
-+package modreel.studio;
-+
-+import java.lang.reflect.Field;
-+import java.lang.reflect.Method;
-+import java.util.Arrays;
-+import java.util.Collection;
-+import net.minecraft.client.Minecraft;
-+
-+/**
-+ * Is every changed chunk on the screen? Sodium answers yes as soon as its job queue is empty, while a section can
-+ * still be listed for a rebuild, sit on a worker or wait for its upload: a take that starts then films the old world.
-+ * All of that has to stay empty for a while, since the graph update that lists a changed section takes some frames.
-+ * Its "graph is dirty" flag cannot be asked: with shaders it can stay set with nothing left to build.
-+ */
-+final class Drawn {
-+    private static int quiet;
-+
-+    private Drawn() {
-+    }
-+
-+    static boolean all(Minecraft mc) {
-+        quiet = idle(mc) ? quiet + 1 : 0;
-+        return quiet >= 20;
-+    }
-+
-+    private static boolean idle(Minecraft mc) {
-+        if (!mc.levelRenderer.hasRenderedAllSections()) return false;
-+        // Sodium adds its interfaces to the level renderer; only without it is the answer above the whole one
-+        if (Arrays.stream(mc.levelRenderer.getClass().getInterfaces()).noneMatch(i -> i.getName().contains(".sodium."))) return true;
-+        try {
-+            Class<?> sodium = Class.forName("net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer");
-+            Object renderer = sodium.getMethod("instanceNullable").invoke(null);
-+            Object sections = renderer == null ? null : get(renderer, "renderSectionManager");
-+            if (sections == null) return true;
-+            Object deferred = get(sections, "taskLists");
-+            return (deferred == null || (boolean) call(deferred, "isEmpty"))
-+                    && ((Collection<?>) get(sections, "buildResults")).isEmpty()
-+                    && (int) call(call(sections, "getBuilder"), "getBusyThreadCount") == 0;
-+        } catch (ReflectiveOperationException e) {
-+            Film.LOG.error("film failed: this Sodium has no {}, so when its chunks are drawn cannot be told", e.getMessage());
-+            throw new IllegalStateException(e);
-+        }
-+    }
-+
-+    private static Object get(Object on, String name) throws ReflectiveOperationException {
-+        Field field = on.getClass().getDeclaredField(name);
-+        field.setAccessible(true);
-+        return field.get(on);
-+    }
-+
-+    private static Object call(Object on, String name) throws ReflectiveOperationException {
-+        Method method = on.getClass().getMethod(name);
-+        method.setAccessible(true);
-+        return method.invoke(on);
-+    }
-+}
 diff --git a/java/modreel/studio/Film.java b/java/modreel/studio/Film.java
-index b168d1e..a71e54b 100644
+index b76a1cf..f5b498d 100644
 --- a/java/modreel/studio/Film.java
 +++ b/java/modreel/studio/Film.java
 @@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit;
@@ -333,7 +271,7 @@ index b168d1e..a71e54b 100644
  import com.mojang.logging.LogUtils;
  
  import net.minecraft.client.Minecraft;
-@@ -23,7 +23,7 @@ import net.minecraft.network.chat.Component;
+@@ -24,7 +24,7 @@ import net.minecraft.network.chat.Component;
  import net.minecraft.server.MinecraftServer;
  import net.minecraft.server.level.ServerPlayer;
  import net.minecraft.world.Difficulty;
@@ -342,15 +280,7 @@ index b168d1e..a71e54b 100644
  import net.minecraft.world.level.GameType;
  import net.minecraft.world.level.LevelSettings;
  import net.minecraft.world.level.WorldDataConfiguration;
-@@ -60,6 +60,7 @@ public final class Film {
-     private boolean rehearsed;
-     private Runnable resetCam;
-     private long rehearsalStart;
-+    private long warmStart;
-     private final Deque<Shot> queue = new ArrayDeque<>();
-     private Set<Integer> stills;
- 
-@@ -107,7 +108,7 @@ public final class Film {
+@@ -113,7 +113,7 @@ public final class Film {
                  if (++wait < 40) return;
                  LOG.info("GL_RENDERER: {}", GlStateManager._getString(7937));
                  // A decorated window is clamped by the desktop; without the frame it is a clean WxH, even taller than it.
@@ -359,7 +289,7 @@ index b168d1e..a71e54b 100644
                  GLFW.glfwSetWindowAttrib(win, GLFW.GLFW_DECORATED, GLFW.GLFW_FALSE);
                  GLFW.glfwSetWindowPos(win, 0, 0);
                  GLFW.glfwSetWindowSize(win, W, H);
-@@ -121,10 +122,10 @@ public final class Film {
+@@ -127,10 +127,10 @@ public final class Film {
                  mc.options.hideGui = true;
                  mc.options.showSubtitles().set(false);
                  server.submit(() -> {
@@ -374,40 +304,43 @@ index b168d1e..a71e54b 100644
                      localPlayer(server).setGameMode(GameType.SPECTATOR);
                  }).join();
                  if (Boolean.getBoolean("film.scan")) {
-@@ -208,11 +209,12 @@ public final class Film {
+@@ -173,7 +173,7 @@ public final class Film {
+                     mc.player.setOldPosAndRot();
+                     mc.player.setDeltaMovement(Vec3.ZERO);
+                     mc.player.lookAt(EntityAnchorArgument.Anchor.EYES, startLook);
+-                    if (!Drawn.all(mc.levelRenderer, mc.levelRenderer.hasRenderedAllChunks())) {
++                    if (!Drawn.all(mc.levelRenderer, mc.levelRenderer.hasRenderedAllSections())) {
+                         giveUp(mc, "the chunks stayed undrawn for 3 minutes");
+                         return;
+                     }
+@@ -231,7 +231,7 @@ public final class Film {
              case SETTLE -> {
                  Vec3 c = shot.cam.startPos();
                  boolean there = mc.player.position().distanceToSqr(c.x, c.y - 1.62, c.z) < 4;
--                if (there && mc.levelRenderer.hasRenderedAllChunks()) wait++;
-+                if (there && Drawn.all(mc)) wait++;
+-                if (there && Drawn.all(mc.levelRenderer, mc.levelRenderer.hasRenderedAllChunks())) wait++;
++                if (there && Drawn.all(mc.levelRenderer, mc.levelRenderer.hasRenderedAllSections())) wait++;
                  else if (wait > 0) wait--;
                  if (wait < 20 && mc.player.tickCount % 400 != 399) return;
-                 Clock.start();
-                 wait = 0;
-+                warmStart = System.nanoTime();
-                 st = St.WARM;
-             }
-             case WARM -> {
-@@ -222,9 +224,16 @@ public final class Film {
+                 // the clock is stopped, so the server answers at once: the take must not start on blocks of the past
+@@ -255,7 +255,7 @@ public final class Film {
                      failed(mc, "before the take");
                      return;
                  }
--                if (++wait < shot.warmup || !mc.levelRenderer.hasRenderedAllChunks()) return;
-+                boolean drawn = Drawn.all(mc);
-+                if (drawn) warmStart = System.nanoTime();
-+                else if (System.nanoTime() - warmStart > 60_000_000_000L) {
-+                    stage.fail("the chunks stayed undrawn for 60 s");
-+                    failed(mc, "before the take");
-+                    return;
-+                }
-+                if (++wait < shot.warmup || !drawn) return;
+-                boolean drawn = Drawn.all(mc.levelRenderer, mc.levelRenderer.hasRenderedAllChunks());
++                boolean drawn = Drawn.all(mc.levelRenderer, mc.levelRenderer.hasRenderedAllSections());
+                 if (drawn) warmStart = System.nanoTime();
+                 else if (System.nanoTime() - warmStart > 60_000_000_000L) {
+                     stage.fail("the chunks stayed undrawn for 60 s");
+@@ -264,7 +264,7 @@ public final class Film {
+                 }
+                 if (++wait < shot.warmup || !drawn) return;
                  Director.takeStart = Clock.frame;
 -                mc.getToasts().clear();
 +                mc.getToastManager().clear();
                  LOG.info("shot {}: rolling, frame {} (tick aligned: {})", shot.name, Clock.frame,
                          Clock.frame % (Clock.fps / 20) == 0);
                  Recorder.begin(shot, stills, Boolean.getBoolean("film.draft"));
-@@ -274,7 +283,7 @@ public final class Film {
+@@ -323,7 +323,7 @@ public final class Film {
          server.submit(done::cleanup).join();
          mc.particleEngine.setLevel(mc.level);
          mc.getSoundManager().stop();
@@ -416,7 +349,7 @@ index b168d1e..a71e54b 100644
          mc.gui.setOverlayMessage(Component.empty(), false);
          mc.gui.getChat().clearMessages(false);
          mc.gui.getBossOverlay().reset();
-@@ -305,9 +314,9 @@ public final class Film {
+@@ -354,9 +354,9 @@ public final class Film {
                  for (Path p : walk.sorted(Comparator.reverseOrder()).toList()) Files.delete(p);
              }
          }
@@ -514,7 +447,7 @@ index 6dd25ac..ab2dc32 100644
      }
  }
 diff --git a/java/modreel/studio/Stage.java b/java/modreel/studio/Stage.java
-index e3b39cb..d31e807 100644
+index f4d9a86..bad0253 100644
 --- a/java/modreel/studio/Stage.java
 +++ b/java/modreel/studio/Stage.java
 @@ -11,7 +11,7 @@ import net.minecraft.client.Minecraft;
@@ -623,7 +556,7 @@ index e3b39cb..d31e807 100644
          m.setPersistenceRequired();
          level.addFreshEntity(m);
          mine.add(m.getUUID());
-@@ -376,7 +377,7 @@ public final class Stage {
+@@ -383,7 +384,7 @@ public final class Stage {
          for (Actor a : actors) a.remove();
          for (Entity e : level.getEntities(EntityTypeTest.forClass(Entity.class), x -> !(x instanceof Player))) e.discard();
          undo.forEach((pos, state) -> level.setBlock(pos, state, 2 | 16));

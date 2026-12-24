@@ -33,6 +33,9 @@ sourceSets {
 def vertical = project.hasProperty('vertical')
 def jvm = ['-Xmx4G', "-Dfilm.reel=${project.findProperty('reel') ?: modreel.reel}".toString()]
 if (vertical) jvm << '-Dfilm.vertical=true'
+// a mod that does not load ends the run with its error in the log, instead of a Fabric window waiting for a click
+// (headless: every Loader, and Minecraft's own main sets it anyway; noGui: Loader's own switch)
+if (kind == 'fabric-loom') jvm.addAll(['-Djava.awt.headless=true', '-Dfabric.noGui=true'])
 ['shots', 'stills', 'fps'].each { k -> if (project.hasProperty(k)) jvm << "-Dfilm.${k}=${project.property(k)}".toString() }
 ['draft', 'scan'].each { k -> if (project.hasProperty(k)) jvm << "-Dfilm.${k}=true".toString() }
 def game = ['--width', vertical ? '1080' : '1920', '--height', vertical ? '1920' : '1080']
@@ -92,6 +95,8 @@ if (kind == 'fabric-loom') {
         run.sourceSet = sourceSets.film
         run.gameDirectory = filmDir
         jvm.each { run.jvmArgument(it) }
+        // NeoForge's dev runs check every GL draw and crash on what players' games let through (Iris: held items on 26.x)
+        run.jvmArgument('-Dneoforge.disableGlValidation=true')
         (game + user).each { run.programArgument(it) }
         if (kind.endsWith('legacyforge')) ['--mixin.config', 'modreel.mixins.json'].each { run.programArgument(it) }
     }
@@ -188,10 +193,12 @@ tasks.register('filmSetup') {
             props[port.mods.any { it.file.toLowerCase().contains('oculus') } ? 1 : 0].text = "enableShaders=true\nshaderPack=${pack.file}\n"
         }
         if (kind == 'net.neoforged.moddev') {
-            // NeoForge's dev runs wrap the GPU device in a validation layer that Iris cannot cast back; players never have it
+            // NeoForge's dev runs wrap the GPU device in a validation layer that Iris cannot cast back; players never have it.
+            // Its load warnings screen (e.g. Sodium's deprecated logoFile on 26.2) waits for a click before the title; errors still show
             def client = new File(filmDir, 'config/neoforge-client.toml')
-            def lines = client.exists() ? client.readLines().findAll { !it.startsWith('enableB3DValidationLayer') } : []
-            client.text = (lines + 'enableB3DValidationLayer = false').join('\n') + '\n'
+            def mine = ['enableB3DValidationLayer = false', 'showLoadWarnings = false']
+            def lines = client.exists() ? client.readLines().findAll { l -> !mine.any { l.startsWith(it.split(' ')[0]) } } : []
+            client.text = (lines + mine).join('\n') + '\n'
         }
         new File(filmDir, 'options.txt').text = [
             'renderDistance:10', 'enableVsync:false', 'maxFps:260', 'tutorialStep:none', 'onboardAccessibility:false',

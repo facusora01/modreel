@@ -43,8 +43,14 @@ export function detectInstalled(project, module) {
 /** The Java that gradle says a build plugin needs, or 0: a new Loom wants a newer one than the game it builds. */
 export const needsJava = (line) => +(/requires at least JVM runtime version (\d+)/.exec(line)?.[1] || 0);
 
+/** NeoForge's early loading window now and then fails to start, before the game or the mod run. */
+export const earlyWindow = (line) => line.includes('Initialization of the loading screen failed');
+
+/** The Java to run a failed gradle again with: the one it asks for, or the same one once after the early window; 0: do not. */
+export const retryJava = (code, needs, major, race) => (!code ? 0 : needs > major ? needs : race ? major : 0);
+
 /** Runs gradle in the mod's repo with the right Java. Every line goes to run-film/<logName> and to onLine. */
-export async function gradle(d, args, onLine, logName = 'film.log', major = javaFor(d.mc)) {
+export async function gradle(d, args, onLine, logName = 'film.log', major = javaFor(d.mc), retried = false) {
   const win = process.platform === 'win32', gw = path.join(d.root, win ? 'gradlew.bat' : 'gradlew');
   if (!fs.existsSync(gw)) throw new Error('no gradle wrapper at ' + gw);
   const jdk = findJdk(major);
@@ -60,16 +66,20 @@ export async function gradle(d, args, onLine, logName = 'film.log', major = java
       tail = lines.pop();
       for (const l of lines) {
         needs = Math.max(needs, needsJava(l));
+        race ||= earlyWindow(l);
         onLine(l);
       }
     };
   };
-  let needs = 0;
+  let needs = 0, race = false;
   p.stdout.on('data', feed()); p.stderr.on('data', feed());
   const code = await new Promise((r) => p.on('close', r));
   log.end();
   console.log('exit code', code);
-  return code && needs > major ? gradle(d, args, onLine, logName, needs) : code;
+  const again = retryJava(code, needs, major, race && !retried);
+  if (!again) return code;
+  if (again === major) console.log("NeoForge's early loading window failed to start (before the game ran): trying once more");
+  return gradle(d, args, onLine, logName, again, retried || again === major);
 }
 
 async function main() {

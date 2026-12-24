@@ -179,7 +179,7 @@ Then, in your mod's repo:
 
 **modreel adapts itself to the version of your mod.** Run `/modreel:setup`: it finds your Minecraft version and loader, and picks the film engine for them. If there is none yet, Claude makes it right there, and you write no code.
 
-| | 1.20.1 | 1.21 | 1.21.1 | 1.21.2 to 1.21.8 | 1.21.9 | 1.21.10, 1.21.11 | 26.1.2, 26.2 |
+| | 1.20.1 | 1.21 | 1.21.1 | 1.21.2 to 1.21.8 | 1.21.9 | 1.21.10, 1.21.11 | 26.1.2, 26.2, 26.3 |
 |---|---|---|---|---|---|---|---|
 | **Fabric** | Yes | Adapts | Yes | Yes | Adapts | Yes | Yes |
 | **NeoForge** | Use Forge | Yes, without shaders | Yes | Yes | Yes, without shaders | Yes | Adapts |
@@ -190,7 +190,7 @@ Then, in your mod's repo:
 ## Limits
 
 - The automatic adaptation has not been tried on every version. If something cannot work on yours, Claude tells you.
-- Now and then a take shows a missing block, or old ground beside the set, most often the first take in a new world. Ask for that shot again with `/modreel:film <shot>`.
+- If a take shows a missing block or old ground beside the set, ask for that shot again with `/modreel:film <shot>`. The engine waits for the world to be drawn to prevent it, but cannot detect it.
 - Claude cannot hear. It checks sound with numbers, and asks you to listen.
 - It does not make voices or images with AI.
 - What you make can go inside your mod too: a short film, an animation, music or pictures. Minecraft does not play video files by itself, so your mod needs its own code or a library to show them. modreel makes the video, not a live cutscene in the game.

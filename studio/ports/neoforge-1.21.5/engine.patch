@@ -154,7 +154,7 @@ index 366b6e5..b8486ff 100644
  import net.minecraft.server.level.ServerPlayer;
  
 diff --git a/java/modreel/studio/Film.java b/java/modreel/studio/Film.java
-index b168d1e..d5e8f22 100644
+index b76a1cf..f775fbd 100644
 --- a/java/modreel/studio/Film.java
 +++ b/java/modreel/studio/Film.java
 @@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit;
@@ -166,28 +166,43 @@ index b168d1e..d5e8f22 100644
  import com.mojang.logging.LogUtils;
  
  import net.minecraft.client.Minecraft;
-@@ -208,7 +208,7 @@ public final class Film {
+@@ -173,7 +173,7 @@ public final class Film {
+                     mc.player.setOldPosAndRot();
+                     mc.player.setDeltaMovement(Vec3.ZERO);
+                     mc.player.lookAt(EntityAnchorArgument.Anchor.EYES, startLook);
+-                    if (!Drawn.all(mc.levelRenderer, mc.levelRenderer.hasRenderedAllChunks())) {
++                    if (!Drawn.all(mc.levelRenderer, mc.levelRenderer.hasRenderedAllSections())) {
+                         giveUp(mc, "the chunks stayed undrawn for 3 minutes");
+                         return;
+                     }
+@@ -231,7 +231,7 @@ public final class Film {
              case SETTLE -> {
                  Vec3 c = shot.cam.startPos();
                  boolean there = mc.player.position().distanceToSqr(c.x, c.y - 1.62, c.z) < 4;
--                if (there && mc.levelRenderer.hasRenderedAllChunks()) wait++;
-+                if (there && mc.levelRenderer.hasRenderedAllSections()) wait++;
+-                if (there && Drawn.all(mc.levelRenderer, mc.levelRenderer.hasRenderedAllChunks())) wait++;
++                if (there && Drawn.all(mc.levelRenderer, mc.levelRenderer.hasRenderedAllSections())) wait++;
                  else if (wait > 0) wait--;
                  if (wait < 20 && mc.player.tickCount % 400 != 399) return;
-                 Clock.start();
-@@ -222,9 +222,9 @@ public final class Film {
+                 // the clock is stopped, so the server answers at once: the take must not start on blocks of the past
+@@ -255,7 +255,7 @@ public final class Film {
                      failed(mc, "before the take");
                      return;
                  }
--                if (++wait < shot.warmup || !mc.levelRenderer.hasRenderedAllChunks()) return;
-+                if (++wait < shot.warmup || !mc.levelRenderer.hasRenderedAllSections()) return;
+-                boolean drawn = Drawn.all(mc.levelRenderer, mc.levelRenderer.hasRenderedAllChunks());
++                boolean drawn = Drawn.all(mc.levelRenderer, mc.levelRenderer.hasRenderedAllSections());
+                 if (drawn) warmStart = System.nanoTime();
+                 else if (System.nanoTime() - warmStart > 60_000_000_000L) {
+                     stage.fail("the chunks stayed undrawn for 60 s");
+@@ -264,7 +264,7 @@ public final class Film {
+                 }
+                 if (++wait < shot.warmup || !drawn) return;
                  Director.takeStart = Clock.frame;
 -                mc.getToasts().clear();
 +                mc.getToastManager().clear();
                  LOG.info("shot {}: rolling, frame {} (tick aligned: {})", shot.name, Clock.frame,
                          Clock.frame % (Clock.fps / 20) == 0);
                  Recorder.begin(shot, stills, Boolean.getBoolean("film.draft"));
-@@ -274,7 +274,7 @@ public final class Film {
+@@ -323,7 +323,7 @@ public final class Film {
          server.submit(done::cleanup).join();
          mc.particleEngine.setLevel(mc.level);
          mc.getSoundManager().stop();
@@ -196,7 +211,7 @@ index b168d1e..d5e8f22 100644
          mc.gui.setOverlayMessage(Component.empty(), false);
          mc.gui.getChat().clearMessages(false);
          mc.gui.getBossOverlay().reset();
-@@ -306,8 +306,8 @@ public final class Film {
+@@ -355,8 +355,8 @@ public final class Film {
              }
          }
          LevelSettings settings = new LevelSettings("film", GameType.CREATIVE, false, Difficulty.NORMAL, true,
@@ -272,7 +287,7 @@ index b8e4ba4..beb6e34 100644
              FULL.put(b);
              return;
 diff --git a/java/modreel/studio/Stage.java b/java/modreel/studio/Stage.java
-index e3b39cb..0ad65d8 100644
+index f4d9a86..22ba9ee 100644
 --- a/java/modreel/studio/Stage.java
 +++ b/java/modreel/studio/Stage.java
 @@ -11,7 +11,7 @@ import net.minecraft.client.Minecraft;

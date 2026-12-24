@@ -17,7 +17,7 @@ Mod trailers · vertical reels · feature clips · short films · mini series ·
 
 <img src="docs/media/hero.webp" width="860" alt="A keeper in a yellow raincoat walks a lamp-lit path in a storm and finds a small cat">
 
-<a href="https://facundosorasio.com/modreel/last-lamp/"><img src="docs/media/nav-watch.svg" alt="Watch the short film"></a>
+<a href="https://facusora01.github.io/modreel/last-lamp/"><img src="docs/media/nav-watch.svg" alt="Watch the short film"></a>
 
 <a href="#install"><img src="docs/media/nav-install.svg" alt="Install"></a>
 <a href="#commands"><img src="docs/media/nav-commands.svg" alt="Commands"></a>
@@ -49,7 +49,7 @@ The feeling is the first decision, and it is yours. It changes the hour, the wea
 ## A short film, start to end
 
 <div align="center">
-<a href="https://facundosorasio.com/modreel/last-lamp/"><img src="examples/last-lamp/output/last-lamp.jpg" width="720" alt="Thumbnail of the short film The last lamp"></a>
+<a href="https://facusora01.github.io/modreel/last-lamp/"><img src="examples/last-lamp/output/last-lamp.jpg" width="720" alt="Thumbnail of the short film The last lamp"></a>
 
 *The last lamp*. Click to open the video, with sound.
 </div>

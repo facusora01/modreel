@@ -54,7 +54,7 @@ new Shot("floor", 10, GOLDEN, s -> {            // name, seconds, time of day
 ## The set
 
 - **One set for the whole video.** Place everything so that shots connect: the mud is in front of the house door, the garden has its back to both.
-- Pick the spot with the scan (`-Pscan`): flat land, a nice skyline, no village. `flatten` blends the edges into the terrain.
+- Pick the spot with the scan (`film.mjs --project <root> --scan`): flat land, a nice skyline, no village. `flatten` blends the edges into the terrain.
 - Light floors show dark marks, and dark floors hide them. Choose blocks for what they must reveal.
 - **Every shot is rehearsed before it is filmed**: setup and timeline run once without a picture, then the set is built again. If someone cannot reach a point or gets stuck, the shot is not filmed and `film.mjs` says who, where and which block is in the way. Correct that and film that shot again.
 - A walk that is blocked goes around by itself, and the log says `goes around`. Look at the sheet: the new way may leave the frame. If it does, write the points yourself.

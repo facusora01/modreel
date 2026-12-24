@@ -1,9 +1,10 @@
 // Shared by setup, film, post and thumb: argument parsing, project detection, JDK lookup.
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-/** The one folder of the studio in a mod project: nothing else is added to its root. */
+/** The one folder of the studio in a mod project: it holds only the user's own things. */
 export const HOME = 'Modreel';
 
 // --a b --flag x y -> { o: {a:'b', flag:true}, rest: ['x','y'] }; `values` lists the flags that take a value
@@ -20,6 +21,20 @@ export function parseArgs(argv, values = []) {
 export function userFile(dir, rel) {
   const own = path.resolve(dir, rel);
   return fs.existsSync(own) ? own : path.resolve(dir, '../input', rel);
+}
+
+/**
+ * Where everything machine-made of a mod project goes (engine, gradle, run dir):
+ * <MODREEL_HOME or ~/.modreel>/<name of root>-<hash of its real path>.
+ */
+export function workDir(root) {
+  let real = path.resolve(root);
+  try { real = fs.realpathSync.native(real); } catch { /* not there: as given */ }
+  const id = (process.platform === 'win32' ? real.toLowerCase() : real).replaceAll('\\', '/');
+  const work = path.resolve(process.env.MODREEL_HOME || path.join(os.homedir(), '.modreel'),
+    `${path.basename(real).replace(/[^\w.-]/g, '_')}-${createHash('sha1').update(id).digest('hex').slice(0, 8)}`);
+  // Loom takes the run dir relative to the project, and there is no such path to another Windows drive
+  return path.isAbsolute(path.relative(root, work)) ? path.resolve(root, '.gradle/modreel') : work;
 }
 
 export function readProps(file) {
@@ -57,7 +72,8 @@ function modPackage(src) {
 
 /**
  * Where the mod's module is, on which loader, and what it is called.
- * -> { root, module ('' for a single-module mod), dir, home (<root>/Modreel), film (its sources), loader, modId, pkg, mc, gradle, task }
+ * -> { root, module ('' for a single-module mod), dir, home (<root>/Modreel), story (the user's sources, <home>/film/<module>),
+ *      work (workDir), run (the game's dir), film (the engine's sources), loader, modId, pkg, mc, gradle, task }
  */
 export function detect(project, module) {
   const root = path.resolve(project), props = readProps(path.join(root, 'gradle.properties'));
@@ -85,7 +101,9 @@ export function detect(project, module) {
   }
   const mc = props.minecraft_version || (range || '').replace(/^[~^>=<\s[(]+/, '').split(/[\s,\])]/)[0];
   if (!modId || !pkg || !mc) throw new Error(`cannot detect mod id (${modId}), java package (${pkg}) or minecraft version (${mc}) in ${dir}`);
-  return { root, module: mod, dir, home: path.join(root, HOME), film: path.join(root, HOME, 'src', mod), loader, modId, pkg, mc, gradle, task: `${mod ? ':' + mod : ''}:runFilm` };
+  const home = path.join(root, HOME), work = workDir(root);
+  return { root, module: mod, dir, home, story: path.join(home, 'film', mod), work, run: path.join(work, 'run'), film: path.join(work, 'src', mod),
+    loader, modId, pkg, mc, gradle, task: `${mod ? ':' + mod : ''}:runFilm` };
 }
 
 /** The Java that a Minecraft version runs on. */

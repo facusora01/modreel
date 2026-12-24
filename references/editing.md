@@ -33,7 +33,7 @@ node <skill>/scripts/post.mjs --project <root> --edit Modreel/film/<name>.json  
 node <skill>/scripts/post.mjs --project <root> --gif <shot> <in> <out> name.gif
 ```
 
-A GIF runs at 33 fps and shrinks until it is under 2 MB. Keep it to 2 or 3 s. Finished files go to `<root>/Modreel/output`, previews and single scores to `<root>/Modreel/output/preview`. Everything else stays in `Modreel/run-film`.
+A GIF runs at 33 fps and shrinks until it is under 2 MB. Keep it to 2 or 3 s. Finished files go to `<root>/Modreel/output`, previews and single scores to `<root>/Modreel/output/preview`. Everything else stays in `<work>/run`.
 
 ## Rhythm
 

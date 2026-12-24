@@ -12,7 +12,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { HOME, parseArgs } from './lib.mjs';
+import { HOME, parseArgs, workDir } from './lib.mjs';
 import { advOf, blit, dress, newCv, parseMarkup, pngRead, pngWrite, setProject, textCv, upscale, wrap } from './post.mjs';
 
 const W = 1280, H = 720;
@@ -44,7 +44,7 @@ export function fit(text, sub, adv, maxScale = 12, pitch = PITCH) {
 
 function make(o) {
   setProject(o.project);
-  const src = path.join(path.resolve(o.project), HOME, 'run-film/film', o.shot + '.mp4');
+  const src = path.join(workDir(o.project), 'run/film', o.shot + '.mp4');
   if (!fs.existsSync(src)) throw new Error('no take ' + src);
   const out = path.resolve(o.out), tmp = out + '.tmp.png';
   fs.mkdirSync(path.dirname(out), { recursive: true });

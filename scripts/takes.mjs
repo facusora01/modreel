@@ -94,7 +94,7 @@ function inline(m, i) {
 }
 
 const javaFiles = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }) : [])
-  .map((f) => String(f).replaceAll('\\', '/')).filter((f) => f.endsWith('.java') && !f.startsWith('modreel/studio/'))
+  .map((f) => String(f).replaceAll('\\', '/')).filter((f) => f.endsWith('.java') && !/^(modreel\/studio|fabric|neoforge|forge)\//.test(f)) // the engine, and other modules' shots
   .sort().map((f) => path.join(dir, f));
 
 /** The shots of the film sources in `src` (`skins`: one folder or several) -> [{ name, hash }]; name null: not a literal, so it cannot be told apart. */
@@ -257,6 +257,13 @@ public final class Storyboard implements Reel {
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+  // the storyboards of other modules lie below the one at the root
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'takes-')), one = (n) => `class S { void shots() { new Shot("${n}", 1, 0, s -> { }); } }`;
+  fs.mkdirSync(path.join(root, 'fabric'));
+  fs.writeFileSync(path.join(root, 'Storyboard.java'), one('mine'));
+  fs.writeFileSync(path.join(root, 'fabric/Storyboard.java'), one('other'));
+  assert.deepEqual([root, path.join(root, 'fabric')].map((x) => listShots(x, []).map((s) => s.name)), [['mine'], ['other']]);
+  fs.rmSync(root, { recursive: true });
   console.log('selftest ok');
 }
 

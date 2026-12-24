@@ -50,6 +50,11 @@ export const earlyWindow = (line) => line.includes('Initialization of the loadin
 /** The Java to run a failed gradle again with: the one it asks for, or the same one once after the early window; 0: do not. */
 export const retryJava = (code, needs, major, race) => (!code ? 0 : needs > major ? needs : race ? major : 0);
 
+/** The environment of the game. On a Windows laptop with two GPUs Java gets the slow integrated one by default; this
+ *  switch of the NVIDIA driver picks the fast one, for this run only. A value the user has set wins. */
+export const gameEnv = (jdk, env = process.env, platform = process.platform) =>
+  ({ ...(platform === 'win32' && { SHIM_MCCOMPAT: '0x800000001' }), ...env, JAVA_HOME: jdk });
+
 /** Runs gradle in the mod's repo with the right Java. Every line goes to Modreel/run-film/<logName> and to onLine. */
 export async function gradle(d, args, onLine, logName = 'film.log', major = javaFor(d.mc), retried = false) {
   const win = process.platform === 'win32', gw = path.join(d.root, win ? 'gradlew.bat' : 'gradlew');
@@ -58,7 +63,7 @@ export async function gradle(d, args, onLine, logName = 'film.log', major = java
   fs.mkdirSync(path.join(d.home, 'run-film'), { recursive: true });
   const log = fs.createWriteStream(path.join(d.home, 'run-film', logName));
   console.log(`gradle ${args.join(' ')} (JDK ${jdk})`);
-  const p = spawn(win ? `"${gw}"` : gw, args, { cwd: d.root, shell: win, env: { ...process.env, JAVA_HOME: jdk } });
+  const p = spawn(win ? `"${gw}"` : gw, args, { cwd: d.root, shell: win, env: gameEnv(jdk) });
   const feed = () => { // each stream keeps its own half line
     let tail = '';
     return (b) => {

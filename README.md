@@ -193,9 +193,9 @@ In your mod's repo:
 |---|---|
 | `input/` | Leave here what you want to use: `skins`, `voices`, `music`, `sounds`, `fonts` |
 | `output/` | The finished videos, GIFs and thumbnails. Previews are apart, in `output/preview` |
-| `film/` | The plans and the edits |
-| `src/` | The film engine and your mod's shots |
-| `run-film/` | The film world, the shaders and the takes |
+| `film/` | The plans, the edits and your mod's shots |
+
+The film engine, the film world, the shaders and the takes stay out of your project, in `~/.modreel`.
 
 Outside `Modreel`, it only adds a short block at the end of your `build.gradle`.
 

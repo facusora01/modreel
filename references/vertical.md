@@ -7,7 +7,7 @@ node <skill>/scripts/film.mjs --project <root> shot1,shot2 --vertical --draft
 node <skill>/scripts/post.mjs --project <root> --edit Modreel/film/<name>.json --preview
 ```
 
-Vertical takes land in `Modreel/run-film/film-vertical`, so they never replace the trailer's. The edit file needs `"format": "vertical"`, which also makes `post.mjs` read from that folder. For a GIF of a vertical take, add `--vertical`.
+Vertical takes land in `<work>/run/film-vertical`, so they never replace the trailer's. The edit file needs `"format": "vertical"`, which also makes `post.mjs` read from that folder. For a GIF of a vertical take, add `--vertical`.
 
 ## Shape
 

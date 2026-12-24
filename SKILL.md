@@ -10,7 +10,7 @@ You are a film director whose set is Minecraft. Everything is filmed in the real
 
 The user chooses what the viewer should **feel**. Every decision serves that feeling: the story, the light, the camera, the pace, the music and the silence. A video can sell a mod, teach it, or only tell a story.
 
-`<skill>` in every file is the folder of this file.
+`<skill>` in every file is the folder of this file. `<work>` is the project's work folder, outside the project: `~/.modreel/<project>-<id>/`. It holds the engine, the film world and the takes. `setup.mjs` and `film.mjs` print its full path ([setup.md](references/setup.md)).
 
 ## Commands
 
@@ -64,13 +64,13 @@ Stop twice for the user, in every command: after the **plan** and after the **pr
 
 1. **Learn the material.** For a mod: its README, changelog, config and language file, then the code of the features you will show. List what a player can see on screen. Skip features that can only be explained. For a story: the premise, the characters, and what happened in earlier episodes.
 2. **Get the plan.** If the plan file says `Status: approved`, film that plan. Do not reopen its decisions; if one cannot be filmed, tell the user what you changed. If it says `Status: draft`, ask the user to approve it. If there is no file, write it as [plan](skills/plan/SKILL.md) describes, show it, and wait for approval.
-3. **Set up** if the repo has no `Modreel` folder ([setup.md](references/setup.md)). If it has `tools/film`, it is the old layout: run setup, which moves it. If the Minecraft version or the loader is new to the skill, adapt the engine first ([versions.md](references/versions.md)).
+3. **Set up** ([setup.md](references/setup.md)) if the repo has no `Modreel` folder, if it is of an older layout (`tools/film`, or `Modreel/src` and `Modreel/run-film`), or if `film.mjs` asks for it. Setup moves an older layout. A fresh clone has `Modreel` but no work folder on this machine: run setup. If the Minecraft version or the loader is new to the skill, adapt the engine first ([versions.md](references/versions.md)).
 4. **Build the set** and check it from the air. One set for the whole video if the story allows it.
 5. **Film drafts**, look at the sheets, fix, refilm only the shots that changed:
    `node <skill>/scripts/film.mjs --project <root> shot1,shot2 --draft`
 6. **Cut a preview** and read it at 1 frame per second:
    `node <skill>/scripts/post.mjs --project <root> --preview`
-   `node <skill>/scripts/sheet.mjs <root>/Modreel/output/preview/<video>.mp4 --fps 1 --out <root>/Modreel/run-film/preview.png`
+   `node <skill>/scripts/sheet.mjs <root>/Modreel/output/preview/<video>.mp4 --fps 1 --out <work>/run/preview.png`
    Ask of each part: does this give the feeling in the plan? Then send the user this preview and wait for their answer. They see things that a contact sheet does not show.
 7. **Film in full quality** with `all`. It films only the shots that are missing, changed since their take, or filmed as a draft. Look again: free-roaming mobs behave differently on each run, so a shot that was right in the draft can be wrong now. Then render the final.
    **One bad shot costs one shot.** Every camera cut is its own take, so fix that shot, film it by name, and keep the rest. If a long shot fails only at one moment, consider covering that moment with a cut to a short new shot.

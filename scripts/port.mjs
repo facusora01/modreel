@@ -93,8 +93,8 @@ export async function downloads(loader, mc) {
 }
 
 // ---------- the engine of a project ----------
-const portFile = (d) => path.join(d.home, 'film/port.json');
-const testFile = (d) => path.join(d.home, 'run-film/port-test.json');
+const portFile = (d) => path.join(d.work, 'port.json');
+const testFile = (d) => path.join(d.run, 'port-test.json');
 
 /** What a test vouches for: the engine, and what it was filmed with. */
 export function engineHash(film, port) {
@@ -131,7 +131,7 @@ async function start(project, o) {
   if (!exact && fs.existsSync(portFile(d)) && fs.existsSync(path.join(d.film, 'java/modreel'))) {
     const p = JSON.parse(fs.readFileSync(portFile(d), 'utf8'));
     if (p.loader === d.loader && p.mc === d.mc) {
-      throw new Error(`the port ${key} was already started here: edit the engine in ${path.relative(d.root, d.film).replaceAll('\\', '/')}, then port.mjs check, test and save`);
+      throw new Error(`the port ${key} was already started here: edit the engine in ${d.film}, then port.mjs check, test and save`);
     }
   }
   const port = { loader: d.loader, mc: d.mc, java: javaFor(d.mc), ...(await downloads(d.loader, d.mc)), tested: false };
@@ -169,7 +169,7 @@ async function check(project, o) {
     const at = lines.findIndex((l) => l.includes('What went wrong'));
     console.log((at < 0 ? lines.slice(-30) : lines.slice(at, at + 15)).join('\n'));
   }
-  console.log(code ? 'check FAILED (full log: Modreel/run-film/check.log)' : 'check ok');
+  console.log(code ? `check FAILED (full log: ${path.join(d.run, 'check.log')})` : 'check ok');
   if (code) process.exitCode = 1;
 }
 
@@ -209,7 +209,7 @@ function inspect(video) {
 async function test(project, o) {
   const d = target(project, detectInstalled(project, o.module).module), port = installedPort(d), film = d.film;
   const names = [...fs.readFileSync(path.join(film, 'java/modreel/studio/Check.java'), 'utf8').matchAll(/new Shot\("(\w+)"/g)].map((m) => m[1]);
-  const takes = path.join(d.home, 'run-film/film'), hash = engineHash(film, port);
+  const takes = path.join(d.run, 'film'), hash = engineHash(film, port);
   fs.rmSync(testFile(d), { force: true });
   for (const f of fs.existsSync(takes) ? fs.readdirSync(takes) : []) if (f.startsWith('check_')) fs.rmSync(path.join(takes, f), { force: true });
 
@@ -222,7 +222,7 @@ async function test(project, o) {
   let ok = code === 0;
   for (const name of names) {
     const video = path.join(takes, name + '.mp4'), made = fs.existsSync(video);
-    const problems = good.has(name) ? [] : ['the game did not finish it without errors (Modreel/run-film/check.log)'];
+    const problems = good.has(name) ? [] : [`the game did not finish it without errors (${path.join(d.run, 'check.log')})`];
     if (made) {
       try { problems.push(...inspect(video)); } catch (e) { problems.push(e.message); }
     } else problems.push('no video');
@@ -302,7 +302,8 @@ function selftest() {
   assert.deepEqual(judge(Buffer.concat([frame(2), frame(90)])), ['1 black frames of those sampled']);
   assert.deepEqual(judge(Buffer.alloc(0)), ['no picture']);
 
-  const tmp = tmpDir(), base = path.join(tmp, 'studio'), film = path.join(tmp, 'mod', HOME, 'src');
+  const tmp = tmpDir(), base = path.join(tmp, 'studio'), work = path.join(tmp, 'work'), film = path.join(work, 'src');
+  process.env.MODREEL_HOME = path.join(tmp, 'modreel'); // never the real ~/.modreel
   const read = (root) => Object.fromEntries(engineFiles(root).map((f) => [f, lf(fs.readFileSync(path.join(root, f), 'utf8'))]));
   const edit = (root, f, from, to) => {
     const file = path.join(root, 'java/modreel/studio', f), t = lf(fs.readFileSync(file, 'utf8'));
@@ -340,10 +341,9 @@ function selftest() {
     fs.rmSync(s.dir, { recursive: true });
 
     // save refuses until the test has passed on exactly this engine
-    const d = { loader: 'fabric', mc: '1.20.1', root: path.join(tmp, 'mod'), dir: path.join(tmp, 'mod'), home: path.join(tmp, 'mod', HOME), film };
+    const d = { loader: 'fabric', mc: '1.20.1', root: path.join(tmp, 'mod'), dir: path.join(tmp, 'mod'), home: path.join(tmp, 'mod', HOME), work, run: path.join(work, 'run'), film };
     const port = { loader: 'fabric', mc: '1.20.1', mods: [], shaderpack: null, tested: false }, out = path.join(tmp, 'ports');
-    fs.mkdirSync(path.join(d.home, 'film'), { recursive: true });
-    fs.mkdirSync(path.join(d.home, 'run-film'), { recursive: true });
+    fs.mkdirSync(d.run, { recursive: true });
     fs.writeFileSync(portFile(d), JSON.stringify(port));
     assert.throws(() => save(d, out, base), /has not passed/);
     fs.writeFileSync(testFile(d), JSON.stringify({ hash: engineHash(film, port), ok: true }));

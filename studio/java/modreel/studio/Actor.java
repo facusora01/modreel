@@ -186,8 +186,8 @@ public final class Actor extends ServerPlayer {
         if (!file.matches("[^/\\\\:]+") || file.contains("..")) {
             throw new IllegalArgumentException("skin " + file + ": give only a file name from input/skins");
         }
-        // the run dir is <repo>/Modreel/run-film
-        Path path = Minecraft.getInstance().gameDirectory.toPath().toAbsolutePath().normalize().resolveSibling("input/skins").resolve(file);
+        // film.gradle names the folder: <repo>/Modreel/input/skins
+        Path path = Path.of(System.getProperty("film.skins"), file);
         NativeImage image;
         try (InputStream in = Files.newInputStream(path)) {
             image = NativeImage.read(in);

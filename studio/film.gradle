@@ -1,17 +1,21 @@
-// modreel film studio build. setup.mjs copies this to Modreel/film/film.gradle and adds, at the end of the mod
-// module's build.gradle (after plugins, dependencies and the loader's own blocks):
-//   ext.modreel = [modId: 'yourmod', reel: 'your.package.film.Storyboard']
-//   apply from: rootProject.file('Modreel/film/film.gradle')
+// modreel film studio build. setup.mjs copies this to the work folder (workDir in scripts/lib.mjs) and adds, at the end
+// of the mod module's build.gradle (after plugins, dependencies and the loader's own blocks):
+//   if (project.hasProperty('modreelWork')) {
+//       ext.modreel = [modId: 'yourmod', reel: 'your.package.film.Storyboard']
+//       apply from: new File(modreelWork, 'film.gradle')
+//   }
+// The scripts name the work folder in the modreelWork property; without it gradle knows nothing of the studio.
 // Run: gradlew runFilm [-Pshots=a,b] [-Pdraft] [-Pscan] [-Pstills=1.5,3] [-Pfps=40] [-Pvertical] [-Preel=class]; the run
-// dir is <repo root>/Modreel/run-film. Works with Loom (fabric-loom, net.fabricmc.fabric-loom, net.fabricmc.fabric-loom-remap),
+// dir is <work>/run. Works with Loom (fabric-loom, net.fabricmc.fabric-loom, net.fabricmc.fabric-loom-remap),
 // net.neoforged.moddev, net.neoforged.moddev.legacyforge and net.minecraftforge.gradle 6 and 7. The engine's version
-// is Modreel/film/port.json, the film sources are in Modreel/src[/<module>].
+// is <work>/port.json, the engine is in <work>/src[/<module>] and the mod's own film sources in Modreel/film[/<module>].
 import java.security.MessageDigest
 
-def filmDir = rootProject.file('Modreel/run-film')
+def work = file(modreelWork)
+def filmDir = new File(work, 'run')
 // relative: that is what loom takes, and its run blocks do not see rootProject
 def filmRunDir = project.relativePath(filmDir)
-def port = new groovy.json.JsonSlurper().parse(rootProject.file('Modreel/film/port.json'))
+def port = new groovy.json.JsonSlurper().parse(new File(work, 'port.json'))
 def kind = ['fabric-loom', 'net.fabricmc.fabric-loom', 'net.fabricmc.fabric-loom-remap', 'net.neoforged.moddev.legacyforge',
         'net.neoforged.moddev', 'net.minecraftforge.gradle'].find { plugins.hasPlugin(it) }
 if (kind?.contains('fabric-loom')) kind = 'fabric-loom' // the newer ids of Loom take the same blocks
@@ -23,12 +27,15 @@ if (!kind) {
 }
 
 // one folder per module, so the storyboards of two loaders never compile together
-def filmSrc = rootProject.file("Modreel/src/${rootProject.relativePath(projectDir)}")
+def own = rootProject.file("Modreel/film/${rootProject.relativePath(projectDir)}")
+def engine = new File(work, "src/${rootProject.relativePath(projectDir)}")
 
 sourceSets {
     film {
-        java.srcDirs = [new File(filmSrc, 'java')]
-        resources.srcDirs = [new File(filmSrc, 'resources')]
+        // the storyboard lies flat, whatever its package says
+        java.srcDirs = [new File(engine, 'java'), own]
+        if (project == rootProject) java.exclude 'fabric/**', 'neoforge/**', 'forge/**' // the storyboards of other modules
+        resources.srcDirs = [new File(engine, 'resources'), new File(own, 'resources')]
         compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
         runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
     }
@@ -36,7 +43,8 @@ sourceSets {
 
 // ---------- the run: the same on every loader ----------
 def vertical = project.hasProperty('vertical')
-def jvm = ['-Xmx4G', "-Dfilm.reel=${project.findProperty('reel') ?: modreel.reel}".toString()]
+def jvm = ['-Xmx4G', "-Dfilm.reel=${project.findProperty('reel') ?: modreel.reel}".toString(),
+        "-Dfilm.skins=${rootProject.file('Modreel/input/skins').absolutePath.replace('\\', '/')}".toString()]
 if (vertical) jvm << '-Dfilm.vertical=true'
 // a mod that does not load ends the run with its error in the log, instead of a Fabric window waiting for a click
 // (headless: every Loader, and Minecraft's own main sets it anyway; noGui: Loader's own switch)
@@ -68,7 +76,7 @@ def fetch = { Map d, File to ->
     if (!tmp.renameTo(to)) throw new GradleException("modreel: cannot write ${to}")
 }
 // Forge up to 1.20.4 ships its mods with SRG names: in a dev run they must be remapped, not dropped in mods/
-// (Modreel/film/port.json is one per repo: another loader's module must not remap these)
+// (port.json is one per repo: another loader's module must not remap these)
 def srg = port.loader == 'forge' && (kind == 'net.neoforged.moddev.legacyforge'
         || (kind == 'net.minecraftforge.gradle' && (port.mc ==~ /1\.(1\d|20(\.[1-4])?)/)))
 def plain = srg ? [] : port.mods

@@ -22,7 +22,7 @@ You say what you want and how it should feel. modreel writes the script, builds 
 /modreel:episode a lighthouse keeper sees the last lamp go out
 ```
 
-Nothing is drawn or generated as an image. Every picture on this page was filmed in Minecraft with this skill, and the shots of the short film and the clips are in [examples/last-lamp](examples/last-lamp).
+Nothing is drawn or generated as an image. Every picture on this page was filmed in Minecraft with this skill, and the shots are in [examples/last-lamp](examples/last-lamp) and, for the icon, [examples/icon](examples/icon).
 
 ## One scene, four feelings
 

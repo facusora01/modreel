@@ -4,10 +4,10 @@ A reel is not a trailer that got cropped. It is filmed at 1080x1920, with its ow
 
 ```
 node <skill>/scripts/film.mjs --project <root> shot1,shot2 --vertical --draft
-node <skill>/scripts/post.mjs --project <root> --edit tools/film/<name>.json --preview
+node <skill>/scripts/post.mjs --project <root> --edit Modreel/film/<name>.json --preview
 ```
 
-Vertical takes land in `run-film/film-vertical`, so they never replace the trailer's. The edit file needs `"format": "vertical"`, which also makes `post.mjs` read from that folder. For a GIF of a vertical take, add `--vertical`.
+Vertical takes land in `Modreel/run-film/film-vertical`, so they never replace the trailer's. The edit file needs `"format": "vertical"`, which also makes `post.mjs` read from that folder. For a GIF of a vertical take, add `--vertical`.
 
 ## Shape
 

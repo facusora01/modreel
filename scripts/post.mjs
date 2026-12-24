@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Film post-production: takes (mp4 + sounds.json) + edit.json -> trailer mp4 per language.
 // Only node stdlib + ffmpeg. --project is the mod repo (default: the current directory); takes are read from
-// <project>/run-film/film, the cut from <project>/tools/film/edit.json, results go to <project>/output,
-// and what is only to look at or listen to (--preview, --score, --specimen) to <project>/output/preview.
-// "format": "vertical" in the edit renders 1080x1920 and reads takes from <project>/run-film/film-vertical
+// <project>/Modreel/run-film/film, the cut from Modreel/film/edit.json, results go to Modreel/output,
+// and what is only to look at or listen to (--preview, --score, --specimen) to Modreel/output/preview.
+// "format": "vertical" in the edit renders 1080x1920 and reads takes from Modreel/run-film/film-vertical
 // (for --gif, pass --vertical to get that takes dir).
 // Music: "music": [{ "score": name | "file": audio, from, to, gain, fadeIn, fadeOut, loop, start (file only) }].
 // Scores live in "scores" (object, or path of a JSON file; format in music.mjs). Without music the normalised
 // game sounds are also saved as <name>-audio.wav. Paths of the user's files are relative to
-// <project>/input, or to the edit file.
+// <project>/Modreel/input, or to the edit file.
 // Voices: a caption may have "voice": audio file, or { "en": file, "es": file } (missing language: en, else none),
 // plus "voiceGain" (1) and "voicePan" (0). It starts with the caption; without "d" the caption lasts the voice
 // + 0.3 s; without text nothing is drawn. Music and game sounds duck under it. Per-language voices give one mix
@@ -31,7 +31,7 @@ import zlib from 'node:zlib';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { INST, score, noteName } from './music.mjs';
-import { readProps, userFile } from './lib.mjs';
+import { HOME, readProps, userFile } from './lib.mjs';
 import { fontFor, paint, rgba, typeOf } from './type.mjs';
 
 let ROOT = process.cwd(); // the mod repo; main() sets it from --project
@@ -273,7 +273,7 @@ function zipRead(file, names) {
   return out;
 }
 
-// ---------- Minecraft font (extracted from the local client jar into run-film/font) ----------
+// ---------- Minecraft font (extracted from the local client jar into Modreel/run-film/font) ----------
 const mcVersion = () => readProps(path.join(ROOT, 'gradle.properties')).minecraft_version || '1.20.1';
 function findJar(arg) {
   const home = os.homedir(), app = process.env.APPDATA || '', v = mcVersion();
@@ -289,7 +289,7 @@ function findJar(arg) {
 const FONTS = {}, JSONS = { minecraft: 'include/default', illager: 'illageralt' };
 export function loadFont(jarArg, name = 'minecraft') {
   if (FONTS[name]) return FONTS[name];
-  const FONT_DIR = path.join(ROOT, 'run-film/font');
+  const FONT_DIR = path.join(ROOT, HOME, 'run-film/font');
   const pre = 'assets/minecraft/', jf = pre + `font/${JSONS[name]}.json`, cf = path.join(FONT_DIR, jf);
   if (!fs.existsSync(cf)) {
     const jar = findJar(jarArg), got = zipRead(jar, [jf]);
@@ -866,11 +866,11 @@ function main() {
   }
   if (opt.selftest) return selftest();
   ROOT = path.resolve(opt.project || process.cwd());
-  const editFile = path.resolve(opt.edit || path.join(ROOT, 'tools/film/edit.json'));
+  const editFile = path.resolve(opt.edit || path.join(ROOT, HOME, 'film/edit.json'));
   const edit = opt.gif ? null : readJson(editFile);
   if (edit) ({ W, H } = frameSize(edit.format));
   const vertical = edit ? edit.format === 'vertical' : opt.vertical;
-  const takes = path.resolve(opt.takes || path.join(ROOT, vertical ? 'run-film/film-vertical' : 'run-film/film')), out = path.resolve(opt.out || path.join(ROOT, opt.preview || opt.score || opt.specimen ? 'output/preview' : 'output'));
+  const takes = path.resolve(opt.takes || path.join(ROOT, HOME, vertical ? 'run-film/film-vertical' : 'run-film/film')), out = path.resolve(opt.out || path.join(ROOT, HOME, opt.preview || opt.score || opt.specimen ? 'output/preview' : 'output'));
   const work = path.join(takes, '.work'); // in between files stay with the takes: output holds only what is finished
   if (opt.gif) return log('wrote', makeGif(takes, out, opt.gif[0], +opt.gif[1], +opt.gif[2], opt.gifName));
   if (opt.specimen) return log('wrote', specimen(edit, readJson(path.resolve(opt.specimen)), { takes, dir: path.dirname(editFile), jar: opt.jar, shot: opt.shot, t: opt.t || 0, out: path.resolve(opt.out || path.join(out, 'type.png')) }));

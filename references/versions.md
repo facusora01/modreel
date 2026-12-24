@@ -29,8 +29,8 @@ node <skill>/scripts/port.mjs save  --project <root>    keeps it in the skill
 ```
 
 1. `start`. If it lists `.rej` files, those changes did not fit: make them by hand and delete the files. If it names the port of another loader for the same version, read that patch: it holds what Minecraft itself changed.
-2. Fix the engine in the project, in `src/film/java/modreel/studio`, and repeat `check` until it passes. Do not guess names: read the game's code (`genSources`, or `javap` on the mapped jar in the Gradle caches).
-3. `test`. A mixin that aims at a method that is gone fails here and not in `check`: read `run-film/check.log`. Then open every contact sheet with Read, go through the list that `test` prints, and compare it with a sheet of a port that works. The self checks do not see everything.
+2. Fix the engine in the project, in `Modreel/src/java/modreel/studio` (`Modreel/src/<module>/java/modreel/studio` in a multi-loader repo), and repeat `check` until it passes. Do not guess names: read the game's code (`genSources`, or `javap` on the mapped jar in the Gradle caches).
+3. `test`. A mixin that aims at a method that is gone fails here and not in `check`: read `Modreel/run-film/check.log`. Then open every contact sheet with Read, go through the list that `test` prints, and compare it with a sheet of a port that works. The self checks do not see everything.
 4. `save`. It refuses an engine that has not passed `test` exactly as it is.
 5. Run `setup.mjs` again and film one real shot of the mod.
 
@@ -66,5 +66,5 @@ A fix that every version needs goes in `<skill>/studio/java`, not in a port. Aft
 | NeoForge 26.2 stops on `LoadingErrorScreen` with only warnings (Sodium and Iris use a deprecated `logoFile`) | The warnings screen waits for a click: `film.gradle` sets `showLoadWarnings = false`. Not yet proven by a passed test |
 | NeoForge 26.1.2 crashes with `Missing sampler Sampler1` when an actor holds an item with shaders on | A GL check that only dev runs make: `film.gradle` sets `-Dneoforge.disableGlValidation=true`. Not yet proven by a passed test |
 | "lockstep timeout" | The server tick or the ping marker never arrived: look at `PingMixin` and at how this version hands packets to the main thread |
-| NeoForge stops at the start with `ValidationGpuDevice cannot be cast` | Its debug layer for the graphics device, which Iris does not accept. `film.gradle` turns it off in `run-film/config/neoforge-client.toml` |
+| NeoForge stops at the start with `ValidationGpuDevice cannot be cast` | Its debug layer for the graphics device, which Iris does not accept. `film.gradle` turns it off in `Modreel/run-film/config/neoforge-client.toml` |
 | Every take is black, or there are no shaders | The shader mods did not load: look for them in the log |

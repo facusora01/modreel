@@ -3,7 +3,7 @@
 There are no ready-made tunes. Settle the music in the plan, and ask the user which one they want:
 
 1. **Composed for this video.** The user describes it, and you write a score for Minecraft's note blocks. It sounds like the game, and it brings no copyright claims.
-2. **A file of the user**, in `input/music`. Ask them to confirm that they have the rights for the site where the video goes. Never look for a song yourself, and never use Minecraft's soundtrack without that confirmation.
+2. **A file of the user**, in `Modreel/input/music`. Ask them to confirm that they have the rights for the site where the video goes. Never look for a song yourself, and never use Minecraft's soundtrack without that confirmation.
 3. **None.** The user adds it in postproduction. Leave `music` empty: the render also writes `<name>-audio.wav`, with only the game's sounds.
 
 If the user has already said it, do not ask again. If they want an orchestra or a singer, say that note blocks cannot do it and offer option 2.
@@ -68,7 +68,7 @@ From feeling to notes. A start, not a law:
 
 You cannot hear it, so the user approves it before the final render:
 
-`node <skill>/scripts/post.mjs --project <root> --edit tools/film/<file>.json --score chase`
+`node <skill>/scripts/post.mjs --project <root> --edit Modreel/film/<file>.json --score chase`
 
 It writes a wav with only that score, and it needs no takes. Send it with the plan. Ask what to change in plain words ("slower", "less happy", "no drums"), and change the notes yourself.
 

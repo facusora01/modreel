@@ -11,8 +11,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { javaFor, parseArgs } from './lib.mjs';
-import { copyEngine, engineFiles, filesUnder, findPort, git, lf, PORTS, putEngine, stageEngine, STUDIO, target, tmpDir, versionNumber as num, wire } from './setup.mjs';
+import { HOME, javaFor, parseArgs } from './lib.mjs';
+import { copyEngine, engineFiles, filesUnder, findPort, git, lf, migrate, PORTS, putEngine, stageEngine, STUDIO, target, tmpDir, versionNumber as num, wire } from './setup.mjs';
 import { detectInstalled, earlyWindow, gradle, installedPort, keep, needsJava, retryJava } from './film.mjs';
 import { duration, sheet } from './sheet.mjs';
 import { watch } from './takes.mjs';
@@ -93,9 +93,8 @@ export async function downloads(loader, mc) {
 }
 
 // ---------- the engine of a project ----------
-const filmDir = (d) => path.join(d.dir, 'src/film');
-const portFile = (d) => path.join(d.root, 'tools/film/port.json');
-const testFile = (d) => path.join(d.root, 'run-film/port-test.json');
+const portFile = (d) => path.join(d.home, 'film/port.json');
+const testFile = (d) => path.join(d.home, 'run-film/port-test.json');
 
 /** What a test vouches for: the engine, and what it was filmed with. */
 export function engineHash(film, port) {
@@ -127,10 +126,12 @@ async function start(project, o) {
     const s = stageEngine(exact.patch);
     fs.rmSync(s.dir, { recursive: true, force: true });
     if (!s.rejected.length) throw new Error(`there is a port for ${key}: run setup.mjs`);
-  } else if (fs.existsSync(portFile(d)) && fs.existsSync(path.join(filmDir(d), 'java/modreel'))) {
+  }
+  migrate(d);
+  if (!exact && fs.existsSync(portFile(d)) && fs.existsSync(path.join(d.film, 'java/modreel'))) {
     const p = JSON.parse(fs.readFileSync(portFile(d), 'utf8'));
     if (p.loader === d.loader && p.mc === d.mc) {
-      throw new Error(`the port ${key} was already started here: edit the engine in src/film, then port.mjs check, test and save`);
+      throw new Error(`the port ${key} was already started here: edit the engine in ${path.relative(d.root, d.film).replaceAll('\\', '/')}, then port.mjs check, test and save`);
     }
   }
   const port = { loader: d.loader, mc: d.mc, java: javaFor(d.mc), ...(await downloads(d.loader, d.mc)), tested: false };
@@ -143,14 +144,14 @@ async function start(project, o) {
   const loader = path.join(s.dir, 'java/modreel/studio/Loader.java'), fabric = fs.readFileSync(loader, 'utf8').includes('net.fabricmc');
   if (fabric && d.loader !== 'fabric') fs.writeFileSync(loader, PLAIN_LOADER);
   if (!fabric && d.loader === 'fabric') fs.writeFileSync(loader, lf(fs.readFileSync(path.join(STUDIO, 'java/modreel/studio/Loader.java'), 'utf8')));
-  putEngine(s.dir, filmDir(d));
+  putEngine(s.dir, d.film);
   wire(d, port, o);
   console.log('mods   ', port.mods.map((m) => m.file).join(', ') || 'none');
   console.log('shaders', port.shaderpack?.file || 'none');
   // another loader's port of this very version has the changes Minecraft itself asks for
   const twin = ports.find((p) => p.mc === d.mc && p.key !== near?.key);
   if (twin) console.log('see     what Minecraft', d.mc, 'changed:', twin.patch);
-  if (s.rejected.length) console.log(`hunks of ${near.key} that did not apply, fix them by hand and delete the files:\n  ${s.rejected.map((f) => path.join(filmDir(d), f)).join('\n  ')}`);
+  if (s.rejected.length) console.log(`hunks of ${near.key} that did not apply, fix them by hand and delete the files:\n  ${s.rejected.map((f) => path.join(d.film, f)).join('\n  ')}`);
   console.log('next    node port.mjs check --project', project);
 }
 
@@ -168,7 +169,7 @@ async function check(project, o) {
     const at = lines.findIndex((l) => l.includes('What went wrong'));
     console.log((at < 0 ? lines.slice(-30) : lines.slice(at, at + 15)).join('\n'));
   }
-  console.log(code ? 'check FAILED (full log: run-film/check.log)' : 'check ok');
+  console.log(code ? 'check FAILED (full log: Modreel/run-film/check.log)' : 'check ok');
   if (code) process.exitCode = 1;
 }
 
@@ -206,9 +207,9 @@ function inspect(video) {
 }
 
 async function test(project, o) {
-  const d = target(project, detectInstalled(project, o.module).module), port = installedPort(d), film = filmDir(d);
+  const d = target(project, detectInstalled(project, o.module).module), port = installedPort(d), film = d.film;
   const names = [...fs.readFileSync(path.join(film, 'java/modreel/studio/Check.java'), 'utf8').matchAll(/new Shot\("(\w+)"/g)].map((m) => m[1]);
-  const takes = path.join(d.root, 'run-film/film'), hash = engineHash(film, port);
+  const takes = path.join(d.home, 'run-film/film'), hash = engineHash(film, port);
   fs.rmSync(testFile(d), { force: true });
   for (const f of fs.existsSync(takes) ? fs.readdirSync(takes) : []) if (f.startsWith('check_')) fs.rmSync(path.join(takes, f), { force: true });
 
@@ -221,7 +222,7 @@ async function test(project, o) {
   let ok = code === 0;
   for (const name of names) {
     const video = path.join(takes, name + '.mp4'), made = fs.existsSync(video);
-    const problems = good.has(name) ? [] : ['the game did not finish it without errors (run-film/check.log)'];
+    const problems = good.has(name) ? [] : ['the game did not finish it without errors (Modreel/run-film/check.log)'];
     if (made) {
       try { problems.push(...inspect(video)); } catch (e) { problems.push(e.message); }
     } else problems.push('no video');
@@ -239,7 +240,7 @@ async function test(project, o) {
 
 /** Writes the port of a project into `ports`. */
 export function save(d, ports = PORTS, base = STUDIO) {
-  const film = filmDir(d), port = installedPort(d);
+  const film = d.film, port = installedPort(d);
   const left = filesUnder(path.join(film, 'java/modreel')).filter((f) => /\.(rej|orig)$/.test(f));
   if (left.length) throw new Error('rejected hunks are still there: ' + left.join(', '));
   let tested;
@@ -298,7 +299,7 @@ function selftest() {
   assert.deepEqual(judge(Buffer.concat([frame(2), frame(90)])), ['1 black frames of those sampled']);
   assert.deepEqual(judge(Buffer.alloc(0)), ['no picture']);
 
-  const tmp = tmpDir(), base = path.join(tmp, 'studio'), film = path.join(tmp, 'mod/src/film');
+  const tmp = tmpDir(), base = path.join(tmp, 'studio'), film = path.join(tmp, 'mod', HOME, 'src');
   const read = (root) => Object.fromEntries(engineFiles(root).map((f) => [f, lf(fs.readFileSync(path.join(root, f), 'utf8'))]));
   const edit = (root, f, from, to) => {
     const file = path.join(root, 'java/modreel/studio', f), t = lf(fs.readFileSync(file, 'utf8'));
@@ -336,10 +337,10 @@ function selftest() {
     fs.rmSync(s.dir, { recursive: true });
 
     // save refuses until the test has passed on exactly this engine
-    const d = { loader: 'fabric', mc: '1.20.1', root: path.join(tmp, 'mod'), dir: path.join(tmp, 'mod') };
+    const d = { loader: 'fabric', mc: '1.20.1', root: path.join(tmp, 'mod'), dir: path.join(tmp, 'mod'), home: path.join(tmp, 'mod', HOME), film };
     const port = { loader: 'fabric', mc: '1.20.1', mods: [], shaderpack: null, tested: false }, out = path.join(tmp, 'ports');
-    fs.mkdirSync(path.join(d.root, 'tools/film'), { recursive: true });
-    fs.mkdirSync(path.join(d.root, 'run-film'), { recursive: true });
+    fs.mkdirSync(path.join(d.home, 'film'), { recursive: true });
+    fs.mkdirSync(path.join(d.home, 'run-film'), { recursive: true });
     fs.writeFileSync(portFile(d), JSON.stringify(port));
     assert.throws(() => save(d, out, base), /has not passed/);
     fs.writeFileSync(testFile(d), JSON.stringify({ hash: engineHash(film, port), ok: true }));

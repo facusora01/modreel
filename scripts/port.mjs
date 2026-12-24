@@ -13,7 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { HOME, javaFor, parseArgs } from './lib.mjs';
 import { copyEngine, engineFiles, filesUnder, findPort, git, lf, migrate, PORTS, putEngine, stageEngine, STUDIO, target, tmpDir, versionNumber as num, wire } from './setup.mjs';
-import { detectInstalled, earlyWindow, gradle, installedPort, keep, needsJava, retryJava } from './film.mjs';
+import { detectInstalled, earlyWindow, gameEnv, gradle, installedPort, keep, needsJava, retryJava } from './film.mjs';
 import { duration, sheet } from './sheet.mjs';
 import { watch } from './takes.mjs';
 
@@ -292,6 +292,9 @@ function selftest() {
   assert.equal(needsJava('BUILD FAILED'), 0);
   assert.ok(earlyWindow('Caused by: java.lang.RuntimeException: Initialization of the loading screen failed.'));
   assert.ok(!earlyWindow('java.lang.IllegalStateException: Missing sampler Sampler1'));
+  assert.deepEqual(gameEnv('j', { A: '1', JAVA_HOME: 'old' }, 'win32'), { SHIM_MCCOMPAT: '0x800000001', A: '1', JAVA_HOME: 'j' });
+  assert.equal(gameEnv('j', { SHIM_MCCOMPAT: '0x800000000' }, 'win32').SHIM_MCCOMPAT, '0x800000000');
+  assert.deepEqual(gameEnv('j', {}, 'linux'), { JAVA_HOME: 'j' });
   assert.deepEqual([retryJava(1, 0, 21, true), retryJava(1, 25, 21, false), retryJava(1, 0, 21, false), retryJava(0, 0, 21, true)], [21, 25, 0, 0]);
   const frame = (v) => Buffer.alloc(W * H, v);
   assert.deepEqual(judge(Buffer.concat([frame(40), frame(90)])), []);

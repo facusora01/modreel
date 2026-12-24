@@ -214,7 +214,7 @@ tasks.register('filmSetup') {
             client.text = (lines + mine).join('\n') + '\n'
         }
         new File(filmDir, 'options.txt').text = [
-            'renderDistance:10', 'enableVsync:false', 'maxFps:260', 'tutorialStep:none', 'onboardAccessibility:false',
+            'renderDistance:10', 'enableVsync:false', 'maxFps:260', 'inactivityFpsLimit:"minimized"', 'tutorialStep:none', 'onboardAccessibility:false',
             'pauseOnLostFocus:false', 'guiScale:0', 'graphicsMode:1', 'renderClouds:"true"', 'particles:0',
             'soundCategory_master:1.0', 'soundCategory_music:0.0', 'soundCategory_record:0.0', 'soundCategory_weather:0.0',
             'soundCategory_block:0.0', 'soundCategory_hostile:0.0', 'soundCategory_neutral:0.0', 'soundCategory_player:0.0',

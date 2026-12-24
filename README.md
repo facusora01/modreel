@@ -8,7 +8,7 @@
 
 Mod trailers · vertical reels · feature clips · short films · mini series · thumbnails
 
-<a href=".claude-plugin/plugin.json"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Ffacusora01%2Fmodreel%2Fmain%2F.claude-plugin%2Fplugin.json&amp;query=%24.version&amp;prefix=v&amp;label=version&amp;color=007ec6" alt="Version"></a>
+<a href="https://github.com/facusora01/modreel/releases/latest"><img src="https://img.shields.io/github/v/release/facusora01/modreel?color=007ec6" alt="Latest release"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4c1" alt="License: MIT"></a>
 <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/Claude%20Code-plugin-d97757?logo=claude&amp;logoColor=white" alt="Claude Code plugin"></a>
 <a href="#install"><img src="https://img.shields.io/badge/node-%E2%89%A5%2018-5fa04e?logo=nodedotjs&amp;logoColor=white" alt="Node 18 or newer"></a>

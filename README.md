@@ -1,16 +1,24 @@
 <div align="center">
 
-# modreel
-
 <img src="docs/media/icon.png" width="200" alt="A film set in Minecraft: a director in a chair and a camera operator film two knights, one leaping with a sword and one behind a shield">
+
+<h1><img src="docs/media/wordmark.svg" width="380" alt="modreel"></h1>
 
 **Film cinematic videos inside the real Minecraft, by talking to Claude Code.**
 
 Mod trailers · vertical reels · feature clips · short films · mini series · thumbnails
 
+<a href=".claude-plugin/plugin.json"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Ffacusora01%2Fmodreel%2Fmain%2F.claude-plugin%2Fplugin.json&amp;query=%24.version&amp;prefix=v&amp;label=version&amp;color=007ec6" alt="Version"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4c1" alt="License: MIT"></a>
+<a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/Claude%20Code-plugin-d97757?logo=claude&amp;logoColor=white" alt="Claude Code plugin"></a>
+<a href="#install"><img src="https://img.shields.io/badge/node-%E2%89%A5%2018-5fa04e?logo=nodedotjs&amp;logoColor=white" alt="Node 18 or newer"></a>
+<br>
+<a href="#minecraft-versions"><img src="https://img.shields.io/badge/Minecraft-1.20.1%20to%2026.3-55b03a" alt="Minecraft 1.20.1 to 26.3"></a>
+<a href="#minecraft-versions"><img src="https://img.shields.io/badge/loaders-Fabric%20%7C%20NeoForge%20%7C%20Forge-8a5a3b" alt="Loaders: Fabric, NeoForge and Forge"></a>
+
 <img src="docs/media/hero.webp" width="860" alt="A keeper in a yellow raincoat walks a lamp-lit path in a storm and finds a small cat">
 
-[Watch the short film](examples/last-lamp/output/last-lamp.mp4) · [Commands](#commands) · [Install](#install) · [How it works](#how-it-works)
+**[Watch the short film](examples/last-lamp/output/last-lamp.mp4)** · **[Install](#install)** · **[Commands](#commands)** · **[How it works](#how-it-works)** · **[Versions](#minecraft-versions)** · **[Limits](#limits)**
 
 </div>
 
@@ -22,7 +30,8 @@ You say what you want and how it should feel. modreel writes the script, builds 
 /modreel:episode a lighthouse keeper sees the last lamp go out
 ```
 
-Nothing is drawn or generated as an image. Every picture on this page was filmed in Minecraft with this skill, and the shots are in [examples/last-lamp](examples/last-lamp) and, for the icon, [examples/icon](examples/icon).
+> [!NOTE]
+> Nothing is drawn or generated as an image. Every scene on this page was filmed in Minecraft with this skill, and the shots are in [examples/last-lamp](examples/last-lamp) and, for the icon, [examples/icon](examples/icon).
 
 ## One scene, four feelings
 
@@ -126,7 +135,8 @@ Or use your own words with `/modreel`.
 <img src="docs/media/sheet.jpg" width="720" alt="Contact sheet: twelve frames of one take">
 </div>
 
-It stops for you twice, after the plan and after the preview. Say "do it in one go" and it does not stop.
+> [!TIP]
+> It stops for you twice, after the plan and after the preview. Say "do it in one go" and it does not stop.
 
 A shot is a few lines of Java, so any scene can be changed and filmed again, the same way each time:
 
@@ -149,19 +159,21 @@ The game runs in slow steps while it films: each picture is exactly 1/60 s, howe
 
 ## Install
 
-```
+```sh
 git clone https://github.com/facusora01/modreel ~/.claude/skills/modreel
 ```
 
 Restart Claude Code and type `/modreel:`. The folder loads as a plugin, which gives the commands their prefix.
 
-**You need**
+### Requirements
 
 - [Claude Code](https://claude.com/claude-code), Node 18 or newer, [ffmpeg](https://ffmpeg.org) 7 or newer on the path, and the JDK of your Minecraft version (17, 21 or 25)
 - A graphics card that runs shaders. It opens a real game window while it films
 - For a mod: its source code, on Fabric, NeoForge or Forge. For a story: nothing else
 
-Then, in your mod's repo:
+### First video
+
+In your mod's repo:
 
 ```
 /modreel:setup
@@ -183,11 +195,15 @@ Then, in your mod's repo:
 
 | | 1.20.1 | 1.21 | 1.21.1 | 1.21.2 to 1.21.8 | 1.21.9 | 1.21.10, 1.21.11 | 26.1.2, 26.2, 26.3 |
 |---|---|---|---|---|---|---|---|
-| **Fabric** | Yes | Adapts | Yes | Yes | Adapts | Yes | Yes |
-| **NeoForge** | Use Forge | Yes, without shaders | Yes | Yes | Yes, without shaders | Yes | Adapts |
-| **Forge** | Yes | Adapts | Yes, without shaders | Adapts | Adapts | Adapts | Adapts |
+| **Fabric** | ✅ Ready | 🔧 Adapts | ✅ Ready | ✅ Ready | 🔧 Adapts | ✅ Ready | ✅ Ready |
+| **NeoForge** | Use Forge | ✅ Ready, no shaders | ✅ Ready | ✅ Ready | ✅ Ready, no shaders | ✅ Ready | 🔧 Adapts |
+| **Forge** | ✅ Ready | 🔧 Adapts | ✅ Ready, no shaders | 🔧 Adapts | 🔧 Adapts | 🔧 Adapts | 🔧 Adapts |
 
-**Yes** is ready to film: we filmed it and checked the picture. **Adapts**, and any other version from 1.17 on, is adapted the first time you use it: Claude fixes the engine's code, films four test shots, looks at them, and keeps the result for the next time. That first time opens the game several times and takes longer, more so the further the version is from the ready ones.
+- ✅ **Ready** to film: we filmed it and checked the picture.
+- 🔧 **Adapts**, and any other version from 1.17 on, is adapted the first time you use it: Claude fixes the engine's code, films four test shots, looks at them, and keeps the result for the next time.
+
+> [!IMPORTANT]
+> That first time opens the game several times and takes longer, more so the further the version is from the ready ones.
 
 ## Limits
 

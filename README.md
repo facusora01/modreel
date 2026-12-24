@@ -235,22 +235,6 @@ Outside `Modreel`, it only adds a short block at the end of your `build.gradle`.
 
 Sodium, Iris and the Complementary shaders are downloaded from Modrinth on the first run. Minecraft's sounds and fonts are read from your own installation. None of them are in this repo.
 
-## Working on modreel
-
-Each change goes in its own branch, made from an updated `main`, and gets in through a pull request. Once it is merged, delete the branch, on GitHub and on your computer:
-
-```sh
-gh pr merge --merge --delete-branch
-git fetch --prune
-```
-
-To see which old branches are already in `main` and safe to delete:
-
-```sh
-git branch --merged origin/main       # on your computer: git branch -d <name>
-git branch -r --merged origin/main    # on GitHub: git push origin --delete <name>
-```
-
 ## License
 
 [MIT](LICENSE). Minecraft belongs to Mojang, and the mods and shaders to their authors. This project is not affiliated with Mojang or Microsoft.

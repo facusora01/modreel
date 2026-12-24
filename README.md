@@ -99,7 +99,7 @@ Captions and thumbnails use the Minecraft font until you ask for another. Bring 
 
 | Command | What you get |
 |---|---|
-| `/modreel:setup` | The film studio added to a mod's repo |
+| `/modreel:setup` | The film studio added to a mod's repo, adapted to its Minecraft version and loader |
 | `/modreel:plan [video]` | Story, shot list, captions and music to approve, with no filming |
 | `/modreel:trailer` | The full video of a mod, 60 to 120 s, that also teaches how to play |
 | `/modreel:reel [idea]` | A vertical video, 10 to 30 s |
@@ -177,17 +177,20 @@ Then, in your mod's repo:
 
 ### Minecraft versions
 
+**modreel adapts itself to the version of your mod.** Run `/modreel:setup`: it finds your Minecraft version and loader, and picks the film engine for them. If there is none yet, Claude makes it right there, and you write no code.
+
 | | 1.20.1 | 1.21 | 1.21.1 | 1.21.2 to 1.21.8 | 1.21.9 | 1.21.10, 1.21.11 | 26.1.2, 26.2 |
 |---|---|---|---|---|---|---|---|
-| **Fabric** | Yes | Not yet | Yes | Yes | Not yet | Yes | Yes |
-| **NeoForge** | Use Forge | Yes, without shaders | Yes | Yes | Yes, without shaders | Yes | Not yet |
-| **Forge** | Yes | Not yet | Yes, without shaders | Not yet | Not yet | Not yet | Not yet |
+| **Fabric** | Yes | Adapts | Yes | Yes | Adapts | Yes | Yes |
+| **NeoForge** | Use Forge | Yes, without shaders | Yes | Yes | Yes, without shaders | Yes | Adapts |
+| **Forge** | Yes | Adapts | Yes, without shaders | Adapts | Adapts | Adapts | Adapts |
 
-These are filmed and checked. For any other version from 1.17 on, Claude adapts the film engine the first time: it fixes the code, films four test shots, looks at them, and keeps the result for the next time. The further the version is from these, the more work it takes.
+**Yes** is ready to film: we filmed it and checked the picture. **Adapts**, and any other version from 1.17 on, is adapted the first time you use it: Claude fixes the engine's code, films four test shots, looks at them, and keeps the result for the next time. That first time opens the game several times and takes longer, more so the further the version is from the ready ones.
 
 ## Limits
 
-- Other Minecraft versions need that first adaptation, and it has not been tried on every one.
+- The automatic adaptation has not been tried on every version. If something cannot work on yours, Claude tells you.
+- Now and then a take shows a missing block, or old ground beside the set, most often the first take in a new world. Ask for that shot again with `/modreel:film <shot>`.
 - Claude cannot hear. It checks sound with numbers, and asks you to listen.
 - It does not make voices or images with AI.
 - What you make can go inside your mod too: a short film, an animation, music or pictures. Minecraft does not play video files by itself, so your mod needs its own code or a library to show them. modreel makes the video, not a live cutscene in the game.

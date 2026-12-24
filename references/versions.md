@@ -57,6 +57,9 @@ A fix that every version needs goes in `<skill>/studio/java`, not in a port. Aft
 
 | Symptom | Cause |
 |---|---|
+| "Incompatible mods found!" on Fabric 26.4 and later | Its Fabric API needs Fabric Loader 0.20 or newer: raise it in the project |
+| `createMinecraftArtifacts` fails on NeoForge 26.4.1 with "cannot override contents()" | ModDevGradle is too old: 2.0.146 fails, 2.0.150 works |
+| A block is missing, or old ground with holes shows beside the set, with no error | The shader mod drew that part of the world before the set was built. Film the shot again: it is not the port |
 | Stops with "no title screen after 3 minutes" | Another screen is open, and the message names it. Often a mod that failed to load |
 | An actor lying down is turned a quarter | The loader gives a bed direction when there is no bed: see `BedMixin` |
 | Blocks are missing at the start of a take, not every time | The take began before Sodium had drawn the changes: its "all drawn" answer only looks at its job queue. See `Drawn` in the 26.x ports |

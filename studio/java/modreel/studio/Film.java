@@ -18,6 +18,7 @@ import com.mojang.logging.LogUtils;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -60,6 +61,11 @@ public final class Film {
     private boolean rehearsed;
     private Runnable resetCam;
     private long rehearsalStart;
+    private long warmStart;
+    /** Since when the load, or the settling, has been waiting for the client. */
+    private long waitStart;
+    /** Where the rehearsed camera starts and what it looks at. */
+    private Vec3 startEye, startLook;
     private final Deque<Shot> queue = new ArrayDeque<>();
     private Set<Integer> stills;
 
@@ -160,6 +166,19 @@ public final class Film {
             case LOAD -> {
                 MinecraftServer server = mc.getSingleplayerServer();
                 if (!server.submit(stage::loaded).join()) return;
+                // A block that changes while the first mesh of its section is being built is never read again (Sodium
+                // drops that rebuild): the take's blocks change only once what its camera starts on is drawn
+                if (rehearsed) {
+                    mc.player.setPos(startEye.x, startEye.y - mc.player.getEyeHeight(), startEye.z);
+                    mc.player.setOldPosAndRot();
+                    mc.player.setDeltaMovement(Vec3.ZERO);
+                    mc.player.lookAt(EntityAnchorArgument.Anchor.EYES, startLook);
+                    if (!Drawn.all(mc.levelRenderer, mc.levelRenderer.hasRenderedAllChunks())) {
+                        giveUp(mc, "the chunks stayed undrawn for 3 minutes");
+                        return;
+                    }
+                    LOG.info("shot {}: world drawn in {} ms", shot.name, (System.nanoTime() - waitStart) / 1_000_000);
+                }
                 Shot s = shot;
                 server.submit(() -> {
                     try {
@@ -180,6 +199,8 @@ public final class Film {
                     failed(mc, rehearsed ? "in the setup of the take" : "in rehearsal, not filmed");
                 } else if (rehearsed) {
                     LOG.info("shot {}: rehearsal and rebuild added {} ms", shot.name, (System.nanoTime() - rehearsalStart) / 1_000_000);
+                    Drawn.reset();
+                    waitStart = System.nanoTime();
                     st = St.SETTLE;
                 } else {
                     rehearsalStart = System.nanoTime();
@@ -202,17 +223,29 @@ public final class Film {
                 // the client takes a few ticks to forget what it saw
                 if (++wait < 10) return;
                 rehearsed = true;
+                startEye = shot.cam.posAt(0);
+                startLook = shot.cam.startLook();
                 resetCam.run();
                 build(mc);
             }
             case SETTLE -> {
                 Vec3 c = shot.cam.startPos();
                 boolean there = mc.player.position().distanceToSqr(c.x, c.y - 1.62, c.z) < 4;
-                if (there && mc.levelRenderer.hasRenderedAllChunks()) wait++;
+                if (there && Drawn.all(mc.levelRenderer, mc.levelRenderer.hasRenderedAllChunks())) wait++;
                 else if (wait > 0) wait--;
                 if (wait < 20 && mc.player.tickCount % 400 != 399) return;
+                // the clock is stopped, so the server answers at once: the take must not start on blocks of the past
+                long behind = mc.getSingleplayerServer().submit(stage::changes).join().entrySet().stream()
+                        .filter(e -> mc.level.isLoaded(e.getKey()) && e.getValue().getFluidState().isEmpty()
+                                && mc.level.getBlockState(e.getKey()) != e.getValue())
+                        .count();
+                if (behind > 0) {
+                    giveUp(mc, "the client still differs from the server at " + behind + " blocks after 3 minutes");
+                    return;
+                }
                 Clock.start();
                 wait = 0;
+                warmStart = System.nanoTime();
                 st = St.WARM;
             }
             case WARM -> {
@@ -222,7 +255,14 @@ public final class Film {
                     failed(mc, "before the take");
                     return;
                 }
-                if (++wait < shot.warmup || !mc.levelRenderer.hasRenderedAllChunks()) return;
+                boolean drawn = Drawn.all(mc.levelRenderer, mc.levelRenderer.hasRenderedAllChunks());
+                if (drawn) warmStart = System.nanoTime();
+                else if (System.nanoTime() - warmStart > 60_000_000_000L) {
+                    stage.fail("the chunks stayed undrawn for 60 s");
+                    failed(mc, "before the take");
+                    return;
+                }
+                if (++wait < shot.warmup || !drawn) return;
                 Director.takeStart = Clock.frame;
                 mc.getToasts().clear();
                 LOG.info("shot {}: rolling, frame {} (tick aligned: {})", shot.name, Clock.frame,
@@ -251,10 +291,19 @@ public final class Film {
         }
     }
 
+    /** Fails the shot with its reason once the load or the settling has waited three minutes (a new world streams for one). */
+    private void giveUp(Minecraft mc, String why) {
+        if (System.nanoTime() - waitStart < 180_000_000_000L) return;
+        stage.fail(why);
+        failed(mc, "before the take");
+    }
+
     private void build(Minecraft mc) {
         MinecraftServer server = mc.getSingleplayerServer();
         Shot s = shot;
         stage = server.submit(() -> new Stage(server.overworld(), s)).join();
+        Drawn.reset();
+        waitStart = System.nanoTime();
         st = St.LOAD;
     }
 

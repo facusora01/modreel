@@ -17,7 +17,7 @@ node <skill>/scripts/film.mjs --project <repo root> all --draft
 - `tools/film/film.gradle`: the `film` source set and the `runFilm` task. Two lines at the end of the module's `build.gradle` apply it. No published jar contains any of it: check that once with `unzip -l`.
 - `run-film/` and `output/` in `.gitignore`. `run-film` holds the world, the shaders and the takes; `output` holds only what is finished: videos, GIFs and thumbnails, with the previews apart in `output/preview`.
 
-Both layouts work: a mod with `src/main` at the root, and a multi-loader repo with `fabric/`, `neoforge/` or `forge/` modules. It takes them in that order; `--module` picks one. A repo holds the studio for one module at a time: to change, run setup with the other. The build plugin must be Fabric Loom, ModDevGradle (also its legacyforge plugin) or ForgeGradle 6. `build.gradle.kts` is not supported.
+Both layouts work: a mod with `src/main` at the root, and a multi-loader repo with `fabric/`, `neoforge/` or `forge/` modules. It takes them in that order; `--module` picks one. A repo holds the studio for one module at a time: to change, run setup with the other. The build plugin must be Fabric Loom, ModDevGradle (also its legacyforge plugin) or ForgeGradle 6. `build.gradle.kts` is not supported. NeoForge 26.4.1 needs ModDevGradle 2.0.150 or newer (2.0.146 cannot build Minecraft).
 
 `film.mjs` leaves each take in `run-film/film/<shot>.mp4`, its contact sheet in `<shot>.sheet.png`, and the full log in `run-film/film.log`. Read the log when a take is missing. `<shot>.take.json` records which source the take was made from: `all` compares it to skip the takes that are still good.
 
@@ -43,7 +43,7 @@ cp -r <skill>/studio/blank <new folder>
 node <skill>/scripts/setup.mjs --project <new folder> --langs es
 ```
 
-It is Fabric 1.20.1. For another version, before setup, write in its `gradle.properties` `minecraft_version`, `java_version` (21 for 1.20.5 to 1.21.x, 25 from 26.1) and the `fabric_version` of [Fabric API](https://modrinth.com/mod/fabric-api) for it, such as `0.116.19+1.21.1`, and the version in `fabric.mod.json`. Use it only when the story needs blocks or mobs of that version.
+It is Fabric 1.20.1. For another version, before setup, write in its `gradle.properties` `minecraft_version`, `java_version` (21 for 1.20.5 to 1.21.x, 25 from 26.1) and the `fabric_version` of [Fabric API](https://modrinth.com/mod/fabric-api) for it, such as `0.116.19+1.21.1`, and the version in `fabric.mod.json`. From 26.4 also set `fabric_loader_version=0.20.1`: its Fabric API refuses 0.19. Use it only when the story needs blocks or mobs of that version.
 
 Make it a git repo, because the plans, the storyboard and `series.md` live there. The mod hooks in `Storyboard` stay empty. Other mods with decoration blocks or creatures go in as `modImplementation` dependencies (`implementation` from 26.1) in its `build.gradle`.
 

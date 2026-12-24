@@ -363,6 +363,13 @@ public final class Stage {
         }
     }
 
+    /** The blocks the shot changed, as they are now. */
+    Map<BlockPos, BlockState> changes() {
+        Map<BlockPos, BlockState> now = new HashMap<>();
+        for (BlockPos pos : undo.keySet()) now.put(pos, level.getBlockState(pos));
+        return now;
+    }
+
     /** Wild animals that came with the chunks are not part of the set. */
     void sweep() {
         for (Entity e : level.getEntities(EntityTypeTest.forClass(Entity.class), x -> !(x instanceof Player) && !mine.contains(x.getUUID()))) e.discard();

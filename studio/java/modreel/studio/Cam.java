@@ -140,6 +140,11 @@ public final class Cam {
         return (keys.get(i + 1).fov - keys.get(i - 1).fov) / (keys.get(i + 1).t - keys.get(i - 1).t);
     }
 
+    /** What the camera as declared looks at when the take starts. */
+    Vec3 startLook() {
+        return hermite(0, 1);
+    }
+
     /** The pose for this frame. Call once per frame: the follow spring keeps state. */
     public Pose eval(double t, int frame, float partial) {
         Vec3 pos = hermite(t, 0);

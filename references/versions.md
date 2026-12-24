@@ -5,7 +5,7 @@ Plans, editing, music, captions and thumbnails work for every version. Only the 
 | Port | Shaders |
 |---|---|
 | Fabric 1.20.1 | Sodium, Iris |
-| Fabric 1.21.1 to 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2 | Sodium, Iris. On 1.21.5 Sodium is a beta: there is no release |
+| Fabric 1.21.1 to 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2, 26.3 | Sodium, Iris. On 1.21.5 Sodium is a beta: there is no release |
 | NeoForge 1.21.1 to 1.21.8, 1.21.10, 1.21.11 | Sodium, Iris. Betas on 1.21.2 (both) and 1.21.5 (Sodium) |
 | NeoForge 1.21, 1.21.9 | None: there is no Sodium and Iris pair for them |
 | Forge 1.20.1 | Embeddium, Oculus. Lightning bolts look fainter than on Fabric |
@@ -59,10 +59,12 @@ A fix that every version needs goes in `<skill>/studio/java`, not in a port. Aft
 |---|---|
 | "Incompatible mods found!" on Fabric 26.4 and later | Its Fabric API needs Fabric Loader 0.20 or newer: raise it in the project |
 | `createMinecraftArtifacts` fails on NeoForge 26.4.1 with "cannot override contents()" | ModDevGradle is too old: 2.0.146 fails, 2.0.150 works |
-| A block is missing, or old ground with holes shows beside the set, with no error | The shader mod drew that part of the world before the set was built. Film the shot again: it is not the port |
+| A block is missing, or old ground with holes shows beside the set, with no error | Sodium loses a block change that lands while it draws a chunk for the first time. `Film` waits for the world to be drawn before it builds the set, and nothing can detect a miss. Film the shot again; if it repeats, look at `Drawn` |
 | Stops with "no title screen after 3 minutes" | Another screen is open, and the message names it. Often a mod that failed to load |
 | An actor lying down is turned a quarter | The loader gives a bed direction when there is no bed: see `BedMixin` |
-| Blocks are missing at the start of a take, not every time | The take began before Sodium had drawn the changes: its "all drawn" answer only looks at its job queue. See `Drawn` in the 26.x ports |
+| Blocks are missing at the start of a take, not every time | The take began before Sodium had drawn the changes: its "all drawn" answer only looks at its job queue. `Drawn` asks for more: if this version renamed what it reads in Sodium, fix it there |
+| NeoForge 26.2 stops on `LoadingErrorScreen` with only warnings (Sodium and Iris use a deprecated `logoFile`) | The warnings screen waits for a click: `film.gradle` sets `showLoadWarnings = false`. Not yet proven by a passed test |
+| NeoForge 26.1.2 crashes with `Missing sampler Sampler1` when an actor holds an item with shaders on | A GL check that only dev runs make: `film.gradle` sets `-Dneoforge.disableGlValidation=true`. Not yet proven by a passed test |
 | "lockstep timeout" | The server tick or the ping marker never arrived: look at `PingMixin` and at how this version hands packets to the main thread |
 | NeoForge stops at the start with `ValidationGpuDevice cannot be cast` | Its debug layer for the graphics device, which Iris does not accept. `film.gradle` turns it off in `run-film/config/neoforge-client.toml` |
 | Every take is black, or there are no shaders | The shader mods did not load: look for them in the log |

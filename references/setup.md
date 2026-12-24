@@ -14,7 +14,7 @@ node <skill>/scripts/film.mjs --project <repo root> all --draft
 - `Modreel/film/`: the plans, `edit.json` and the mod's shots, `Storyboard.java`. Yours. In a multi-loader repo the shots are in `Modreel/film/<module>/`, such as `Modreel/film/fabric/Storyboard.java`. Your own resources, if any, go in `resources` next to the storyboard.
 - `Modreel/input/`: your files. Setup creates only its README.
 - `Modreel/output/`: only what is finished: videos, GIFs and thumbnails, with the previews apart in `output/preview`. The first render creates it.
-- `Modreel/.gitignore`: it ignores `output`.
+- `Modreel/.gitignore`: git ignores the whole folder, so nothing of it shows up as a change.
 
 Everything else is in the work folder, `~/.modreel/<project>-<id>/`, written `<work>` in these files. `setup.mjs` and `film.mjs` print its full path. The environment variable `MODREEL_HOME` changes where `~/.modreel` is. If the project is on another Windows drive than it, the folder is `<root>/.gradle/modreel`.
 
@@ -34,7 +34,7 @@ Both layouts work: a mod with `src/main` at the root, and a multi-loader repo wi
 
 The first run downloads the shader mods of that version (Sodium and Iris, or Embeddium and Oculus) and Complementary Reimagined from Modrinth into `<work>/run`. They are not redistributed.
 
-**The user's files go in `Modreel/input/`**: `skins`, `voices`, `music`, `sounds` and `fonts`. Make the subfolder when there is something to put in it. The edit names them from there, as in `voices/ana-01.wav`. Look in that folder before you write a plan, and use what is there. Tell the user to leave their files there, never in `Modreel/film`. If the mod's repo is public, warn them that Git commits the folder.
+**The user's files go in `Modreel/input/`**: `skins`, `voices`, `music`, `sounds` and `fonts`. Make the subfolder when there is something to put in it. The edit names them from there, as in `voices/ana-01.wav`. Look in that folder before you write a plan, and use what is there. Tell the user to leave their files there, never in `Modreel/film`.
 
 Three places, never mixed: `Modreel/input/` and `Modreel/film/` are the user's, `Modreel/output/` is finished, `<work>` is work.
 
@@ -56,8 +56,8 @@ node <skill>/scripts/setup.mjs --project <new folder> --langs es
 
 It is Fabric 1.20.1. For another version, before setup, write in its `gradle.properties` `minecraft_version`, `java_version` (21 for 1.20.5 to 1.21.x, 25 from 26.1) and the `fabric_version` of [Fabric API](https://modrinth.com/mod/fabric-api) for it, such as `0.116.19+1.21.1`, and the version in `fabric.mod.json`. From 26.4 also set `fabric_loader_version=0.20.1`: its Fabric API refuses 0.19. Use it only when the story needs blocks or mobs of that version.
 
-Make it a git repo, because the plans, the storyboard and `series.md` live there. The mod hooks in `Storyboard` stay empty. Other mods with decoration blocks or creatures go in as `modImplementation` dependencies (`implementation` from 26.1) in its `build.gradle`.
+Make it a git repo and add `Modreel/film` to it (see Git below), because the plans, the storyboard and `series.md` live there. The mod hooks in `Storyboard` stay empty. Other mods with decoration blocks or creatures go in as `modImplementation` dependencies (`implementation` from 26.1) in its `build.gradle`.
 
 ## Git
 
-Work on a branch. Commit the storyboard, the edits, the plans, `Modreel/input` and the `build.gradle` block. The engine is not in the repo. `Modreel/.gitignore` keeps `output` out. Never commit videos, shaders or Minecraft assets. Follow the repo's own rules for commits and reviews.
+Work on a branch. Commit only the `build.gradle` block: git ignores `Modreel`, so the plans, the storyboard and the edits exist only on this computer. If the user wants them in git (a story, a series, a team), run `git add -f Modreel/film` and setup again: from then on git ignores only `Modreel/output`. If the repo is public, warn them before you add `Modreel/input`. Never commit videos, shaders or Minecraft assets. Follow the repo's own rules for commits and reviews.

@@ -207,7 +207,6 @@ export function migrate(d) {
   }
   move(`${HOME}/film/port.json`, path.join(d.work, 'port.json'));
   builds.forEach((f, i) => rewrite(f, (t) => rewired(t, i)));
-  if (!has(`${HOME}/run-film`)) unignore(`${HOME}/.gitignore`, ['/run-film/']);
   for (const f of [...SUBFOLDERS.map((k) => `input/${k}`), 'output']) if (empty(`${HOME}/${f}`)) fs.rmdirSync(at(`${HOME}/${f}`));
   fs.rmSync(at(gradleFile), { force: true }); // a copy of the studio's file
 }
@@ -254,10 +253,12 @@ export function wire(d, port, o = {}) {
 
   // its own .gitignore: the project's is not touched
   const gi = path.join(d.home, '.gitignore'), cur = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8') : '';
-  const add = ['/output/'].filter((x) => !cur.split(/\r?\n/).includes(x));
-  if (add.length) {
-    fs.appendFileSync(gi, (cur && !cur.endsWith('\n') ? '\n' : '') + add.map((x) => x + '\n').join(''));
-    console.log('ignored', add.join(', '), `in ${HOME}/.gitignore`);
+  // git sees nothing of the folder, this file included, unless the user keeps some of it in git: then only the videos stay out
+  const kept = git(d.root, ['ls-files', '--', HOME, 'tools/film'], { GIT_CEILING_DIRECTORIES: '' }).stdout;
+  const want = kept ? '/output/\n' : '*\n';
+  if (lf(cur) !== want && cur.split(/\r?\n/).every((l) => ['', '*', '/output/', '/run-film/'].includes(l))) { // else the user's own
+    fs.writeFileSync(gi, want);
+    console.log('ignored', kept ? `${HOME}/output` : HOME, `(${HOME}/.gitignore)`);
   }
 }
 
@@ -332,7 +333,19 @@ function selftest() {
   assert.deepEqual(fs.readdirSync(path.join(tmp, 'Modreel/input')), ['README.md']);
   assert.ok(!has('Modreel/output'));
   assert.equal(get('.gitignore'), 'build/\r\nrun');
+  assert.equal(get('Modreel/.gitignore'), '*\n');
+  // git shows nothing of it; files the user added stay in git, without the videos; rules of the user are left alone
+  const status = () => git(tmp, ['status', '--short', '-uall']).stdout;
+  git(tmp, ['init', '-q']);
+  assert.ok(status().includes('fabric/build.gradle') && !status().includes(HOME));
+  git(tmp, ['add', '-f', 'Modreel/film']);
+  quiet(() => setup(tmp));
+  put('Modreel/output/a.mp4', '');
   assert.equal(get('Modreel/.gitignore'), '/output/\n');
+  assert.ok(status().includes('Modreel/input/README.md') && !status().includes('Modreel/output'));
+  put('Modreel/.gitignore', 'mine\n');
+  quiet(() => setup(tmp));
+  assert.equal(get('Modreel/.gitignore'), 'mine\n');
   assert.ok(get('Modreel/film/fabric/Storyboard.java').includes('package com.y.film;'));
   assert.equal(get('fabric/build.gradle'), '\n' + gradleBlock('baby', 'com.y.film.Storyboard') + '\n');
   assert.equal(JSON.parse(read('port.json')).loader, 'fabric');
@@ -370,11 +383,11 @@ function selftest() {
   for (const [from, to] of Object.entries(user)) assert.equal(typeof to === 'string' ? get(to) : read(...to), from);
   assert.deepEqual(['Modreel/run-film', 'Modreel/src', 'Modreel/film/film.gradle', 'Modreel/input/music', 'Modreel/output'].filter(has), []);
   assert.ok(has('Modreel/input/voices'));
-  assert.equal(get('Modreel/.gitignore'), '/output/\n');
   assert.equal(get('fabric/build.gradle'), 'plugins {} // \u00e9\r\n\r\n' + gradleBlock('baby', 'com.old.film.Storyboard', '\r\n') + '\r\n');
   assert.equal(get('neoforge/build.gradle'), gradleBlock('other', 'com.neo.film.Storyboard', '\r\n') + '\r\n');
   quiet(() => setup(tmp));
   assert.equal(read('src/neoforge/java/modreel/studio/Film.java'), 'Modreel/src/neoforge/java/modreel/studio/Film.java'); // another module's port stays
+  assert.equal(get('Modreel/.gitignore'), '*\n');
   const was = [all(), all(work)];
   quiet(() => setup(tmp));
   assert.deepEqual([all(), all(work)], was);

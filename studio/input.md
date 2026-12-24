@@ -10,6 +10,6 @@ Leave here what you want in the videos. Then tell Claude, for example: "use my v
 | `sounds/` | Sound effects |
 | `fonts/` | Fonts for the captions: .ttf or .otf |
 
-Audio can be mp3, wav, ogg, m4a or flac. Use only files you have the rights to publish. Git commits this folder: if the repo is public, so are your files.
+Audio can be mp3, wav, ogg, m4a or flac. Use only files you have the rights to publish. Git ignores this folder.
 
 The finished videos come out in `Modreel/output/`.

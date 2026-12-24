@@ -2,6 +2,8 @@
 
 # modreel
 
+<img src="docs/media/icon.png" width="200" alt="A film set in Minecraft: a director in a chair and a camera operator film two knights, one leaping with a sword and one behind a shield">
+
 **Film cinematic videos inside the real Minecraft, by talking to Claude Code.**
 
 Mod trailers · vertical reels · feature clips · short films · mini series · thumbnails
@@ -20,7 +22,7 @@ You say what you want and how it should feel. modreel writes the script, builds 
 /modreel:episode a lighthouse keeper sees the last lamp go out
 ```
 
-Nothing is drawn or generated as an image. Every picture on this page was filmed in Minecraft with this skill, and the shots are in [examples/last-lamp](examples/last-lamp).
+Nothing is drawn or generated as an image. Every picture on this page was filmed in Minecraft with this skill, and the shots of the short film and the clips are in [examples/last-lamp](examples/last-lamp).
 
 ## One scene, four feelings
 

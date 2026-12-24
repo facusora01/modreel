@@ -1,6 +1,6 @@
 // The typography of captions and thumbnails: "type" in the edit file. Always pixel text: a font file is drawn
 // small and cut to 1 bit per pixel, so any font comes out with hard, 8-bit edges.
-//   "type": { "font": "minecraft" | "illager" | file.ttf/.otf (relative to <project>/input or to the edit file), "size" (font files: the
+//   "type": { "font": "minecraft" | "illager" | file.ttf/.otf (relative to <project>/Modreel/input or to the edit file), "size" (font files: the
 //     height in pixels they were drawn for, found by itself when the font is a true pixel font, else 16), "bold", "italic", "caps", "spacing": extra pixels, "color", "accent",
 //     "outline": color | false, "shadow": false, "box": "#rrggbbaa" | false (lower only),
 //     "title" | "lower" | "stamp" | "end": { the same keys, for that style only } }

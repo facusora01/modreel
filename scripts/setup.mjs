@@ -9,11 +9,11 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { detect, findJdk, javaFor, parseArgs } from './lib.mjs';
+import { detect, findJdk, HOME, javaFor, parseArgs } from './lib.mjs';
 
 export const STUDIO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'studio');
 export const PORTS = path.join(STUDIO, 'ports');
-const MARK = 'tools/film/film.gradle';
+const MARK = `${HOME}/film/film.gradle`, OLD = 'tools/film/film.gradle';
 
 const fill = (text, vars) => text.replace(/__(\w+)__/g, (m, k) => vars[k] ?? m);
 const keep = (to, make, say) => { // never overwrite what the user owns
@@ -27,7 +27,7 @@ export const lf = (text) => text.replaceAll('\r\n', '\n');
 export const filesUnder = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }) : [])
   .map((f) => String(f).replaceAll('\\', '/')).filter((f) => fs.statSync(path.join(dir, f)).isFile()).sort();
 
-// The engine is what a port may change; `root` is studio/ or a module's src/film
+// The engine is what a port may change; `root` is studio/ or a module's film sources
 export const engineFiles = (root) => [
   ...filesUnder(path.join(root, 'java/modreel')).map((f) => 'java/modreel/' + f),
   ...['resources/modreel.mixins.json'].filter((f) => fs.existsSync(path.join(root, f))),
@@ -59,7 +59,7 @@ export function stageEngine(patch, base = STUDIO) {
   return { dir, rejected };
 }
 
-/** Replaces the engine of a module's src/film with the staged one. */
+/** Replaces the engine of a module's film sources with the staged one. */
 export function putEngine(staged, film) {
   fs.rmSync(path.join(film, 'java/modreel'), { recursive: true, force: true });
   for (const f of filesUnder(staged)) {
@@ -98,10 +98,51 @@ export function storyboard(pkg, mc) {
   return versionNumber(mc) < versionNumber('26.2') ? text : text.replace(/\bEntityType\b/g, 'EntityTypes');
 }
 
+/**
+ * Moves a studio of before (tools/film, src/film, input, output, run-film at the root) into Modreel/. Nothing is
+ * overwritten or deleted, and tools/film, the mark of the old studio, goes last: a run that failed can be run again.
+ */
+export function migrate(d) {
+  const at = (p) => path.join(d.root, p);
+  if (!fs.existsSync(at(OLD))) return;
+  const move = (from, to) => {
+    if (!fs.existsSync(at(from))) return;
+    if (fs.existsSync(at(to))) return console.log('left   ', from, `(${to} exists already)`);
+    fs.mkdirSync(path.dirname(at(to)), { recursive: true });
+    try { fs.renameSync(at(from), at(to)); } catch (e) {
+      throw new Error(`cannot move ${from} (${e.code}): close the game or programs using it and run setup again`);
+    }
+    console.log('moved  ', from, '->', to);
+  };
+  // without its README, input/ and output/ may be the user's own; output goes first, while that can still be told
+  if (fs.existsSync(at('input/README.md'))) for (const f of ['output', 'input']) move(f, `${HOME}/${f}`);
+  move('run-film', `${HOME}/run-film`);
+  const modules = [...new Set(['', 'fabric', 'neoforge', 'forge', d.module])]; // '' first: the others go inside it
+  for (const m of modules) {
+    const src = path.posix.join(m, 'src/film');
+    if (m === d.module || fs.existsSync(at(src + '/java/modreel/studio'))) move(src, path.posix.join(HOME, 'src', m));
+  }
+  const skins = 'tools/film/skins';
+  for (const f of fs.existsSync(at(skins)) ? fs.readdirSync(at(skins)) : []) move(`${skins}/${f}`, `${HOME}/input/skins/${f}`);
+  // latin1: every byte that is not replaced stays as it was
+  const rewrite = (f, change) => {
+    if (!fs.existsSync(at(f))) return;
+    const t = fs.readFileSync(at(f), 'latin1'), now = change(t);
+    if (now !== t) { fs.writeFileSync(at(f), now, 'latin1'); console.log('updated', f); }
+  };
+  for (const m of modules) rewrite(path.posix.join(m, 'build.gradle'), (t) => t.replaceAll(OLD, MARK));
+  const gone = ['run-film', 'output'].filter((f) => !fs.existsSync(at(f)) && fs.existsSync(at(`${HOME}/${f}`))).map((f) => `/${f}/`);
+  rewrite('.gitignore', (t) => t.split(/(?<=\n)/).filter((l) => !gone.includes(l.replace(/\r?\n$/, ''))).join(''));
+  move('tools/film', `${HOME}/film`);
+  // the old film.gradle reads tools/film
+  if (fs.existsSync(at(MARK))) fs.copyFileSync(path.join(STUDIO, 'film.gradle'), at(MARK));
+  if (fs.existsSync(at('tools')) && !fs.readdirSync(at('tools')).length) fs.rmdirSync(at('tools'));
+}
+
 /** Everything but the engine: metadata, gradle, the port that film.gradle reads, and the user's own files. */
 export function wire(d, port, o = {}) {
-  const rel = (...p) => path.relative(d.root, path.join(d.dir, ...p)).replaceAll('\\', '/');
-  const film = path.join(d.dir, 'src/film'), res = path.join(film, 'resources');
+  const rel = (...p) => path.relative(d.root, path.join(d.film, ...p)).replaceAll('\\', '/');
+  const film = d.film, res = path.join(film, 'resources');
 
   const meta = d.loader === 'fabric' ? 'fabric.mod.json'
     : d.loader === 'neoforge' && javaFor(d.mc) > 17 ? 'META-INF/neoforge.mods.toml' : 'META-INF/mods.toml';
@@ -115,18 +156,18 @@ export function wire(d, port, o = {}) {
   const mcmeta = path.join(res, 'pack.mcmeta');
   if (d.loader === 'fabric') fs.rmSync(mcmeta, { force: true });
   else fs.writeFileSync(mcmeta, packMeta(d.mc));
-  fs.mkdirSync(path.join(d.root, 'tools/film'), { recursive: true });
+  fs.mkdirSync(path.join(d.home, 'film'), { recursive: true });
   fs.copyFileSync(path.join(STUDIO, 'film.gradle'), path.join(d.root, MARK));
-  fs.writeFileSync(path.join(d.root, 'tools/film/port.json'), JSON.stringify(port, null, 2) + '\n');
-  console.log('engine ', rel('src/film'), `(${port.loader} ${port.mc})`);
+  fs.writeFileSync(path.join(d.home, 'film/port.json'), JSON.stringify(port, null, 2) + '\n');
+  console.log('engine ', rel(), `(${port.loader} ${port.mc})`);
 
   // yours: created once
   const langs = JSON.stringify((o.langs || 'en').split(',').map((s) => s.trim()).filter(Boolean));
   keep(path.join(film, 'java', ...d.pkg.split('.'), 'film/Storyboard.java'),
     () => storyboard(d.pkg, d.mc),
-    rel('src/film/java', ...d.pkg.split('.'), 'film/Storyboard.java'));
-  keep(path.join(d.root, 'tools/film/edit.json'),
-    () => fs.readFileSync(path.join(STUDIO, 'edit.json.template'), 'utf8').replace('["__LANGS__"]', langs), 'tools/film/edit.json');
+    rel('java', ...d.pkg.split('.'), 'film/Storyboard.java'));
+  keep(path.join(d.home, 'film/edit.json'),
+    () => fs.readFileSync(path.join(STUDIO, 'edit.json.template'), 'utf8').replace('["__LANGS__"]', langs), `${HOME}/film/edit.json`);
 
   // gradle: one block at the end of the module's build.gradle
   const g = fs.readFileSync(d.gradle, 'utf8'), ext = `ext.modreel = [modId: '${d.modId}', reel: '${d.pkg}.film.Storyboard']`;
@@ -140,15 +181,16 @@ export function wire(d, port, o = {}) {
   } else console.log('kept   gradle wiring');
 
   // where the user leaves files, and where the videos come out
-  for (const k of ['skins', 'voices', 'music', 'sounds', 'fonts']) fs.mkdirSync(path.join(d.root, 'input', k), { recursive: true });
-  fs.mkdirSync(path.join(d.root, 'output'), { recursive: true });
-  keep(path.join(d.root, 'input/README.md'), () => fs.readFileSync(path.join(STUDIO, 'input.md'), 'utf8'), 'input/ (your skins, voices, music, sounds and fonts) and output/');
+  for (const k of ['skins', 'voices', 'music', 'sounds', 'fonts']) fs.mkdirSync(path.join(d.home, 'input', k), { recursive: true });
+  fs.mkdirSync(path.join(d.home, 'output'), { recursive: true });
+  keep(path.join(d.home, 'input/README.md'), () => fs.readFileSync(path.join(STUDIO, 'input.md'), 'utf8'), `${HOME}/input/ (your skins, voices, music, sounds and fonts) and ${HOME}/output/`);
 
-  const gi = path.join(d.root, '.gitignore'), cur = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8') : '';
-  const add = ['run-film', 'output'].filter((x) => !new RegExp(`^/?${x}/?\\s*$`, 'm').test(cur));
+  // its own .gitignore: the project's is not touched
+  const gi = path.join(d.home, '.gitignore'), cur = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8') : '';
+  const add = ['/run-film/', '/output/'].filter((x) => !cur.split(/\r?\n/).includes(x));
   if (add.length) {
-    fs.appendFileSync(gi, (cur && !cur.endsWith('\n') ? '\n' : '') + add.map((x) => `/${x}/\n`).join(''));
-    console.log('ignored', add.join(', '));
+    fs.appendFileSync(gi, (cur && !cur.endsWith('\n') ? '\n' : '') + add.map((x) => x + '\n').join(''));
+    console.log('ignored', add.join(', '), `in ${HOME}/.gitignore`);
   }
 }
 
@@ -170,7 +212,8 @@ export function setup(project, o = {}) {
     fs.rmSync(s.dir, { recursive: true, force: true });
     throw new Error(`the port ${key} no longer applies to the engine; ${start}`);
   }
-  putEngine(s.dir, path.join(d.dir, 'src/film'));
+  migrate(d);
+  putEngine(s.dir, d.film);
   const { also, ...port } = found.port; // installed, it says the project's own version
   wire(d, { ...port, mc: d.mc, java: javaFor(d.mc) }, o);
   return d;
@@ -197,17 +240,59 @@ function selftest() {
   assert.throws(() => setup(tmp), /no port of the engine for fabric-1\.20\.4 yet.*port\.mjs start/);
   assert.throws(() => detect(tmp, 'nope'), /no fabric\.mod\.json/);
 
-  // a full setup, twice: the folders of the studio are ignored once, whatever the file had before
+  // a full setup, twice: only Modreel/ is new at the root, and the project's .gitignore is not touched
+  const has = (f) => fs.existsSync(path.join(tmp, f));
   put('gradle.properties', 'mod_id=baby\nminecraft_version=1.20.1\n');
-  put('.gitignore', 'build/\nrun-film/');
+  put('.gitignore', 'build/\r\nrun');
+  const before = fs.readdirSync(tmp);
   quiet(() => { setup(tmp); setup(tmp); });
-  assert.equal(get('.gitignore'), 'build/\nrun-film/\n/output/\n');
-  assert.ok(fs.existsSync(path.join(tmp, 'input/voices')) && fs.existsSync(path.join(tmp, 'output')));
+  assert.deepEqual(fs.readdirSync(tmp).sort(), [...before, HOME].sort());
+  assert.deepEqual(fs.readdirSync(path.join(tmp, 'fabric')).sort(), ['build.gradle', 'src']);
+  assert.deepEqual(fs.readdirSync(path.join(tmp, 'fabric/src')), ['main']);
+  assert.equal(get('.gitignore'), 'build/\r\nrun');
+  assert.equal(get('Modreel/.gitignore'), '/run-film/\n/output/\n');
+  assert.ok(has('Modreel/input/voices') && has('Modreel/output'));
   assert.ok(get('fabric/build.gradle').includes("reel: 'com.y.film.Storyboard'"));
   assert.equal(get('fabric/build.gradle').split('apply from').length, 2);
-  assert.equal(JSON.parse(get('tools/film/port.json')).loader, 'fabric');
-  assert.ok(get('fabric/src/film/resources/fabric.mod.json').includes('"baby": "*"'));
-  assert.ok(fs.existsSync(path.join(tmp, 'fabric/src/film/java/modreel/studio/Film.java')));
+  assert.equal(JSON.parse(get('Modreel/film/port.json')).loader, 'fabric');
+  assert.ok(get('Modreel/src/fabric/resources/fabric.mod.json').includes('"baby": "*"'));
+  assert.ok(fs.existsSync(path.join(tmp, 'Modreel/src/fabric/java/modreel/studio/Film.java')));
+  clean();
+
+  // a studio of before, in a single module and in fabric/: moved into Modreel/ with everything the user had
+  for (const m of ['', 'fabric']) {
+    const sub = (...p) => path.posix.join(m, ...p), old = 'tools/film/film.gradle';
+    fabric(m, { id: 'baby', entrypoints: { client: ['com.y.Client'] } });
+    put('gradle.properties', 'mod_id=baby\nminecraft_version=1.20.1\n');
+    put(sub('build.gradle'), `ext.modreel = [modId: 'baby']\r\napply from: rootProject.file('${old}')\r\n`);
+    put('.gitignore', 'build/\r\n/run-film/\r\n/output/\r\nx');
+    const user = {
+      'tools/film/edit.json': 'Modreel/film/edit.json', 'input/voices/a.ogg': 'Modreel/input/voices/a.ogg',
+      'run-film/film/walk.mp4': 'Modreel/run-film/film/walk.mp4', 'tools/film/skins/bob.png': 'Modreel/input/skins/bob.png',
+      'output/cut.mp4': 'Modreel/output/cut.mp4',
+      [sub('src/film/java/com/y/film/Storyboard.java')]: path.posix.join('Modreel/src', m, 'java/com/y/film/Storyboard.java'),
+    };
+    for (const f of [...Object.keys(user), old, 'input/README.md', sub('src/film/java/modreel/studio/Film.java')]) put(f, f);
+    quiet(() => setup(tmp));
+    for (const [from, to] of Object.entries(user)) assert.equal(get(to), from);
+    assert.deepEqual(['tools', 'input', 'output', 'run-film', sub('src/film')].filter(has), []);
+    assert.equal(get('.gitignore'), 'build/\r\nx');
+    const g = get(sub('build.gradle'));
+    assert.ok(g.split('apply from').length === 2 && g.includes(MARK) && !g.includes(old) && g.includes("reel: 'com.y.film.Storyboard'"));
+    assert.ok(get(MARK).includes('Modreel/film/port.json'));
+    const all = () => filesUnder(tmp).map((f) => [f, get(f)]), was = all();
+    quiet(() => setup(tmp));
+    assert.deepEqual(all(), was);
+    clean();
+  }
+  // no README in input/: these folders are the user's own
+  fabric('', { id: 'baby', entrypoints: { client: ['com.y.Client'] } });
+  put('gradle.properties', 'mod_id=baby\nminecraft_version=1.20.1\n');
+  put('tools/film/film.gradle', '');
+  put('input/a.txt', 'a');
+  put('output/b.txt', 'b');
+  quiet(() => migrate(detect(tmp, '')));
+  assert.ok(has('input/a.txt') && has('output/b.txt') && !has('Modreel/input') && !has('Modreel/output'));
   clean();
 
   // toml loaders: a multi-loader repo, the fabric module first unless --module says otherwise
@@ -252,13 +337,13 @@ function selftest() {
   // wiring a toml project, and an old ext.modreel line getting the storyboard's name
   clean();
   put('src/main/resources/META-INF/mods.toml', toml);
-  put('build.gradle', "ext.modreel = [modId: 'old']\napply from: rootProject.file('tools/film/film.gradle')\n");
+  put('build.gradle', "ext.modreel = [modId: 'old']\napply from: rootProject.file('Modreel/film/film.gradle')\n");
   put('gradle.properties', 'mod_id=m\nmod_group_id=com.m\nminecraft_version=1.20.1\n');
   quiet(() => wire(detect(tmp), { loader: 'forge', mc: '1.20.1' }));
   assert.ok(get('build.gradle').includes("reel: 'com.m.film.Storyboard'"));
-  const meta = get('src/film/resources/META-INF/mods.toml');
+  const meta = get('Modreel/src/resources/META-INF/mods.toml');
   assert.ok(meta.includes('modreel_studio') && !meta.includes('[[mixins]]'));
-  assert.ok(get('src/film/resources/pack.mcmeta').includes('pack_format'));
+  assert.ok(get('Modreel/src/resources/pack.mcmeta').includes('pack_format'));
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('selftest ok');
 }

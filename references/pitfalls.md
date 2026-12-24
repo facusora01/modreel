@@ -14,7 +14,7 @@ Symptom first. All of these happened.
 | Mob walks in circles | Path points too close, or too sharp a turn | Space the points. The engine turns in place above 60 degrees. |
 | Mob stands on the furniture | It touched a full block while turning and stepped up | Move full blocks away from where it turns |
 | Goats, camels and others ignore the puppet | They run on a brain, not goals | The engine clears the brain's behaviours too |
-| The mod's effect happens only sometimes | It depends on a chance | Set it to 1.0 in `run-film/config`, and write it in SCRIPT.md |
+| The mod's effect happens only sometimes | It depends on a chance | Set it to 1.0 in `Modreel/run-film/config`, and write it in SCRIPT.md |
 | The mod's effect ends before the shot does | Real durations are short | First make the scene shorter. If you stretch it with a film-only mixin, say so to the user and offer to change the mod. |
 | Particles or marks float | They use the mob's height, not the ground's | Real bug. Fix it in the mod, and test it. |
 | The camera shows an empty field during a chase | The pan was keyed, and the mob was faster | `follow(mob, -0.4, 0.2, from, to)` |

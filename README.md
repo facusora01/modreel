@@ -134,7 +134,7 @@ Or use your own words with `/modreel`.
 1. **Plan.** Claude reads your mod, or your premise, and writes the script. You approve it.
 2. **Film drafts.** Minecraft opens and rehearses each scene, so nobody gets stuck behind a wall on film. Then it films it. Claude checks a contact sheet of every take, like the one below, and films again only the shots that went wrong.
 3. **Preview.** You watch a quick cut and say what to change.
-4. **Final.** Everything is filmed in full quality and rendered, one file per language, in the `output` folder of your project.
+4. **Final.** Everything is filmed in full quality and rendered, one file per language, in the `Modreel/output` folder of your project.
 
 <div align="center">
 <img src="docs/media/sheet.jpg" width="720" alt="Contact sheet: twelve frames of one take">
@@ -187,12 +187,17 @@ In your mod's repo:
 
 ### Your files, and the videos
 
-`setup` adds two folders to your project:
+`setup` adds one folder, `Modreel`, to your project:
 
 | Folder | What it is for |
 |---|---|
 | `input/` | Leave here what you want to use: `skins`, `voices`, `music`, `sounds`, `fonts` |
 | `output/` | The finished videos, GIFs and thumbnails. Previews are apart, in `output/preview` |
+| `film/` | The plans and the edits |
+| `src/` | The film engine and your mod's shots |
+| `run-film/` | The film world, the shaders and the takes |
+
+Outside `Modreel`, it only adds a short block at the end of your `build.gradle`.
 
 ### Minecraft versions
 

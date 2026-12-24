@@ -1,6 +1,6 @@
 # Editing: cuts, captions, sound
 
-`tools/film/edit.json` is the whole edit. `post.mjs` reads it, so recutting never needs refilming.
+`Modreel/film/edit.json` is the whole edit. `post.mjs` reads it, so recutting never needs refilming.
 
 ```json
 {
@@ -29,11 +29,11 @@
 ```
 node <skill>/scripts/post.mjs --project <root>                     final, all languages
 node <skill>/scripts/post.mjs --project <root> --preview --lang en  quick 720p cut
-node <skill>/scripts/post.mjs --project <root> --edit tools/film/<name>.json   another video
+node <skill>/scripts/post.mjs --project <root> --edit Modreel/film/<name>.json   another video
 node <skill>/scripts/post.mjs --project <root> --gif <shot> <in> <out> name.gif
 ```
 
-A GIF runs at 33 fps and shrinks until it is under 2 MB. Keep it to 2 or 3 s. Finished files go to `<root>/output`, previews and single scores to `<root>/output/preview`. Everything else stays in `run-film`.
+A GIF runs at 33 fps and shrinks until it is under 2 MB. Keep it to 2 or 3 s. Finished files go to `<root>/Modreel/output`, previews and single scores to `<root>/Modreel/output/preview`. Everything else stays in `Modreel/run-film`.
 
 ## Rhythm
 
@@ -55,7 +55,7 @@ The feeling sets the pace ([story.md](story.md)). These numbers are for a mod tr
 
 Hold a caption for at least 1 s plus 0.3 s per word. Leave 0.3 s between two. Do not cover the action or the feet.
 
-**The user's own sound effects** are in `input/sounds`: `"extraSounds": [{"clip": "open", "t": 1.2, "file": "sounds/door.wav", "volume": 0.8}]`. `t` is seconds from the start of the clip. A game sound works too: `"file": "minecraft:mob/pig/say1"`.
+**The user's own sound effects** are in `Modreel/input/sounds`: `"extraSounds": [{"clip": "open", "t": 1.2, "file": "sounds/door.wav", "volume": 0.8}]`. `t` is seconds from the start of the clip. A game sound works too: `"file": "minecraft:mob/pig/say1"`.
 
 **Time impacts from the data.** Each take writes `<shot>.sounds.json` with the second of each sound. Find the hit (`entity.player.hurt`) and put the stamp there. It moves a little each time you film, so check it again after the last take.
 

@@ -16,7 +16,7 @@ const run = (cmd, args) => { if (spawnSync(cmd, args, { stdio: 'inherit' }).stat
 
 fs.cpSync(path.join(skill, 'studio/blank'), folder, { recursive: true });
 run(process.execPath, [path.join(skill, 'scripts/setup.mjs'), '--project', folder, '--langs', 'en']);
-const film = path.join(folder, 'src/film');
+const film = path.join(folder, 'Modreel/src');
 for (const [name, to] of [['Storyboard', 'story/film'], ['Prop', 'modreel/studio'], ['FightMixin', 'modreel/studio/mixin']]) {
   fs.copyFileSync(path.join(here, name + '.java'), path.join(film, 'java', to, name + '.java'));
 }
@@ -28,6 +28,6 @@ run(process.execPath, [path.join(skill, 'scripts/film.mjs'), '--project', folder
 // 512x512, with the corners cut in two steps of 16 pixels
 const cut = [[0, 0, 2, 1], [0, 0, 1, 2], [30, 0, 2, 1], [31, 0, 1, 2], [0, 31, 2, 1], [0, 30, 1, 2], [30, 31, 2, 1], [31, 30, 1, 2]]
   .map(([x, y, w, h]) => `,drawbox=x=${x * 16}:y=${y * 16}:w=${w * 16}:h=${h * 16}:color=black@0:t=fill:replace=1`).join('');
-run('ffmpeg', ['-v', 'error', '-y', '-ss', '0.5', '-i', path.join(folder, 'run-film/film/icon.mp4'), '-frames:v', '1',
+run('ffmpeg', ['-v', 'error', '-y', '-ss', '0.5', '-i', path.join(folder, 'Modreel/run-film/film/icon.mp4'), '-frames:v', '1',
   '-vf', 'crop=ih:ih,scale=512:512:flags=lanczos,eq=contrast=1.08:saturation=1.25,format=rgba' + cut, out]);
 console.log('wrote', out);

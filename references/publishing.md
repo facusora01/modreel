@@ -12,7 +12,7 @@ One frame, one face, one question.
 
 ```
 node <skill>/scripts/thumb.mjs --project <root> --shot stare --t 19.5 \
-  --text "*WHO LET*\nHIM IN?" --sub "MyMod - Minecraft mod" --side right --out <root>/output/thumb-en.jpg
+  --text "*WHO LET*\nHIM IN?" --sub "MyMod - Minecraft mod" --side right --out <root>/Modreel/output/thumb-en.jpg
 ```
 
 The text takes the largest size that fits its half; `--scale` forces another. Look at the result: if the text covers a subject, change `--crop`, `--side` or the second of the take.

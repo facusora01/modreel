@@ -13,7 +13,7 @@ import net.minecraft.world.entity.EntityType;
 /**
  * The shots of the video, in order. Coordinates are in blocks relative to origin(); y 0 is the first air block above
  * the ground. Yaw: 0 faces south (+z), 90 west (-x), 180 north (-z), 270 east (+x).
- * Film: node film.mjs --project <repo> all. Cut: tools/film/edit.json.
+ * Film: node film.mjs --project <repo> all. Cut: Modreel/film/edit.json.
  */
 public final class Storyboard implements Reel {
     private static final long MORNING = 1200;

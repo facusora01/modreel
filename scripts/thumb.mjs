@@ -4,7 +4,7 @@
 //   node thumb.mjs --project <root> --shot <name> --t <sec> --text "*WHO LET*\nHIM IN?" [--sub "Mod - Minecraft mod"]
 //        [--side right|left] [--crop x,y,w,h] [--scale n] [--edit file] --out file.jpg
 //   node thumb.mjs --selftest
-// The typography is the "title" one of the edit file (default tools/film/edit.json, if there is one).
+// The typography is the "title" one of the edit file (default Modreel/film/edit.json, if there is one).
 // *...* is the accent color, \n a new line. --crop is x,y,w,h in pixels of the take (the height is set to 16:9);
 // --scale forces the text scale (pixels per font pixel) instead of the largest that fits.
 import fs from 'node:fs';
@@ -12,7 +12,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { parseArgs } from './lib.mjs';
+import { HOME, parseArgs } from './lib.mjs';
 import { advOf, blit, dress, newCv, parseMarkup, pngRead, pngWrite, setProject, textCv, upscale, wrap } from './post.mjs';
 
 const W = 1280, H = 720;
@@ -44,7 +44,7 @@ export function fit(text, sub, adv, maxScale = 12, pitch = PITCH) {
 
 function make(o) {
   setProject(o.project);
-  const src = path.join(path.resolve(o.project), 'run-film/film', o.shot + '.mp4');
+  const src = path.join(path.resolve(o.project), HOME, 'run-film/film', o.shot + '.mp4');
   if (!fs.existsSync(src)) throw new Error('no take ' + src);
   const out = path.resolve(o.out), tmp = out + '.tmp.png';
   fs.mkdirSync(path.dirname(out), { recursive: true });
@@ -58,7 +58,7 @@ function make(o) {
   if (r.status !== 0) throw new Error('ffmpeg: ' + r.stderr.slice(-400));
   const img = pngRead(fs.readFileSync(tmp)), cv = { w: img.w, h: img.h, d: img.data };
 
-  const editFile = path.resolve(o.edit || path.join(o.project, 'tools/film/edit.json'));
+  const editFile = path.resolve(o.edit || path.join(o.project, HOME, 'film/edit.json'));
   if (o.edit && !fs.existsSync(editFile)) throw new Error('no edit file ' + editFile);
   const type = fs.existsSync(editFile) ? JSON.parse(fs.readFileSync(editFile, 'utf8')).type : undefined;
   const nl = (s) => s.replace(/\\n/g, '\n'), all = nl(o.text) + nl(o.sub || ''); // one font for both texts

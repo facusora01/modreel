@@ -3,6 +3,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+/** The one folder of the studio in a mod project: nothing else is added to its root. */
+export const HOME = 'Modreel';
+
 // --a b --flag x y -> { o: {a:'b', flag:true}, rest: ['x','y'] }; `values` lists the flags that take a value
 export function parseArgs(argv, values = []) {
   const o = {}, rest = [];
@@ -13,10 +16,10 @@ export function parseArgs(argv, values = []) {
   return { o, rest };
 }
 
-/** A file the user gave, as the edit names it: next to the edit file, or in <project>/input (edits live in tools/film). */
+/** A file the user gave, as the edit names it: next to the edit file, or in Modreel/input (edits live in Modreel/film). */
 export function userFile(dir, rel) {
   const own = path.resolve(dir, rel);
-  return fs.existsSync(own) ? own : path.resolve(dir, '../../input', rel);
+  return fs.existsSync(own) ? own : path.resolve(dir, '../input', rel);
 }
 
 export function readProps(file) {
@@ -54,7 +57,7 @@ function modPackage(src) {
 
 /**
  * Where the mod's module is, on which loader, and what it is called.
- * -> { root, module ('' for a single-module mod), dir, loader, modId, pkg, mc, gradle, task }
+ * -> { root, module ('' for a single-module mod), dir, home (<root>/Modreel), film (its sources), loader, modId, pkg, mc, gradle, task }
  */
 export function detect(project, module) {
   const root = path.resolve(project), props = readProps(path.join(root, 'gradle.properties'));
@@ -82,7 +85,7 @@ export function detect(project, module) {
   }
   const mc = props.minecraft_version || (range || '').replace(/^[~^>=<\s[(]+/, '').split(/[\s,\])]/)[0];
   if (!modId || !pkg || !mc) throw new Error(`cannot detect mod id (${modId}), java package (${pkg}) or minecraft version (${mc}) in ${dir}`);
-  return { root, module: mod, dir, loader, modId, pkg, mc, gradle, task: `${mod ? ':' + mod : ''}:runFilm` };
+  return { root, module: mod, dir, home: path.join(root, HOME), film: path.join(root, HOME, 'src', mod), loader, modId, pkg, mc, gradle, task: `${mod ? ':' + mod : ''}:runFilm` };
 }
 
 /** The Java that a Minecraft version runs on. */

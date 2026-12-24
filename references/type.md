@@ -25,21 +25,21 @@ Put `type` in the edit file. Every key is optional:
 | `size` | height in pixels that a font file was drawn for. It is found automatically; set it only if letters look broken (try 8, 10, 12, 16) |
 | `title`, `lower`, `stamp`, `end` | the same keys, for that caption style only |
 
-All fonts are scaled to the same height of capitals. The thumbnail uses the `title` lettering of `tools/film/edit.json`; pass `--edit` for another video.
+All fonts are scaled to the same height of capitals. The thumbnail uses the `title` lettering of `Modreel/film/edit.json`; pass `--edit` for another video.
 
 ## Choose with the user
 
 Do not describe fonts with words: draw them on a frame of the video.
 
 ```
-node <skill>/scripts/post.mjs --project <root> --specimen options.json --shot <name> --t 2 --out <root>/run-film/type.png
+node <skill>/scripts/post.mjs --project <root> --specimen options.json --shot <name> --t 2 --out <root>/Modreel/run-film/type.png
 ```
 
 `options.json` holds one `type` per name: `{"as it is": {}, "arcade": {"font": "fonts/PressStart2P-Regular.ttf"}}`. Offer three or four options that fit the feeling, with "as it is" first.
 
 ## Fonts
 
-Font files go in `input/fonts`. These are free (SIL Open Font License) and are pixel fonts. Get them from `https://github.com/google/fonts/tree/main/ofl/<folder>`:
+Font files go in `Modreel/input/fonts`. These are free (SIL Open Font License) and are pixel fonts. Get them from `https://github.com/google/fonts/tree/main/ofl/<folder>`:
 
 | Font | Folder | Character |
 |---|---|---|

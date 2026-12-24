@@ -13,7 +13,6 @@ Mod trailers · vertical reels · feature clips · short films · mini series ·
 <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/Claude%20Code-plugin-d97757?logo=claude&amp;logoColor=white" alt="Claude Code plugin"></a>
 <a href="#install"><img src="https://img.shields.io/badge/node-%E2%89%A5%2018-5fa04e?logo=nodedotjs&amp;logoColor=white" alt="Node 18 or newer"></a>
 <br>
-<a href="#minecraft-versions"><img src="https://img.shields.io/badge/Minecraft-1.20.1%20to%2026.3-55b03a" alt="Minecraft 1.20.1 to 26.3"></a>
 <a href="#minecraft-versions"><img src="https://img.shields.io/badge/loaders-Fabric%20%7C%20NeoForge%20%7C%20Forge-8a5a3b" alt="Loaders: Fabric, NeoForge and Forge"></a>
 
 <img src="docs/media/hero.webp" width="860" alt="A keeper in a yellow raincoat walks a lamp-lit path in a storm and finds a small cat">
